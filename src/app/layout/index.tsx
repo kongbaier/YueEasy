@@ -32,14 +32,39 @@ export function AppLayout() {
   const appBoardDimmed = panelVisible && !panelClosing;
 
   /**
-   * 收全屏挂在「离开 /player」这一个观察点上 —— 出口由导航产生（返回键、侧栏跳转、
-   * 歌手跳转、无歌可播的安全网），写在这里所有出口自动一致，见 AGENTS §3。
+   * 「离开 /player」这一个观察点是**所有出口的兜底**（返回键、侧栏跳转、面板里的
+   * 歌手 / 评论用户链接、无歌可播的安全网）：写在这里，主动出口
+   * （`usePlayerPage().close()`）与「绕过它」的出口自动一致，见 AGENTS §3。
+   *
+   * 两件事都要在这里收：
+   * - **收全屏**（tao 侧对「已经是窗口态」早退，零副作用）；
+   * - **让面板退场**：面板挂在布局层、不参与 outlet 换页，URL 换了它不会自己消失 ——
+   *   不在这里收，表现就是「页面已经跳到歌手 / 用户页，播放页还盖在上面」。
    */
   const wasOnPlayerPage = useRef(onPlayerPage);
   useEffect(() => {
-    if (wasOnPlayerPage.current && !onPlayerPage) void setFullscreen(false);
+    if (wasOnPlayerPage.current && !onPlayerPage) {
+      void setFullscreen(false);
+      usePlayerPanelStore.getState().startClosing();
+    }
     wasOnPlayerPage.current = onPlayerPage;
   }, [onPlayerPage]);
+
+  /**
+   * 上面那条只在「/player → 别处」时成立；面板**还没走到 /player** 就已被导航打断
+   * （进场淡变的 300ms 里点了面板里的链接）时 URL 是从原页面变走的，那条抓不到。
+   * 所以再补一条：面板在场 + `closing` 未开始 + pathname 变了 ⇒ 它就是「离开播放页」。
+   *
+   * 进场不会被误伤：`show()` 不改 pathname，进场跑完那次 `navigate('/player')`
+   * 进来直接命中 early return。`close()` 先导航、后 `startClosing`，走到这里时
+   * `closing` 已为 true，也不会重复起退场动画。
+   */
+  useEffect(() => {
+    if (pathname === PLAYER_PAGE_PATH) return;
+    const store = usePlayerPanelStore.getState();
+    if (!store.visible || store.closing) return;
+    store.startClosing();
+  }, [pathname]);
 
   return (
     <PageTitleProvider>

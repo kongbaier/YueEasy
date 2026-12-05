@@ -107,7 +107,12 @@ export default function PlayerPanel() {
 
     let cancelled = false;
     void Promise.allSettled(animations).then(() => {
-      if (!cancelled) navigate(PLAYER_PAGE_PATH);
+      if (cancelled) return;
+      // 进场期间用户已经点了面板里的链接（或空队列安全网退出）→ 不要再把 URL 抢回
+      // /player：那时布局层已经让面板进入退场，抢回来会变成「刚跳走又被拽回播放页」。
+      const { visible, closing } = usePlayerPanelStore.getState();
+      if (!visible || closing) return;
+      navigate(PLAYER_PAGE_PATH);
     });
 
     return () => {
@@ -268,7 +273,8 @@ const PlayerTitle = ({ currentTrack }: { currentTrack: Track }) => {
         {currentTrack.artists?.map((artist, i) => (
           <Fragment key={artist.id > 0 ? artist.id : artist.name}>
             {i > 0 && ' / '}
-            {/* 播放页是路由：点歌手直接跳走，离开 /player 时布局层收全屏、外壳自动恢复 */}
+            {/* 播放页是路由：点歌手直接跳走；面板挂在布局层不会跟着换页消失，
+                离开 /player 时由布局层统一「收全屏 + 面板退场」（见 AppLayout） */}
             <ArtistLink artist={artist} />
           </Fragment>
         ))}
