@@ -1,27 +1,8 @@
 import { cn } from '@/shared/utils/cn';
 import { useDecodedSrc } from '@/shared/hooks/useDecodedSrc';
+import { usePrefersReducedMotion } from '@/shared/hooks/usePrefersReducedMotion';
 import { ImagePlaceholder } from './ImagePlaceholder';
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
-
-function subscribe(callback: () => void) {
-  const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
-  mql.addEventListener('change', callback);
-  return () => mql.removeEventListener('change', callback);
-}
-function getSnapshot() {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-function getServerSnapshot() {
-  return false;
-}
-function usePrefersReducedMotion() {
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-}
+import { useLayoutEffect, useRef, useState } from 'react';
 
 const defaultAnimateOut = (el: HTMLElement, opts: KeyframeAnimationOptions) =>
   el.animate([{ opacity: 1 }, { opacity: 0 }], opts);

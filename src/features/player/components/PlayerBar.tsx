@@ -24,6 +24,7 @@ import { snapToDevicePixel } from '@/shared/utils/snap';
 import { useDevicePixelRatio } from '@/shared/hooks/useDevicePixelRatio';
 import { usePlayerPage } from '@/features/player/hooks/usePlayerPage';
 import { useQueueDrawer } from '@/features/player/hooks/useQueuePanel';
+import { preloadPanelCover } from '@/features/player/panel-cover';
 import { RepeatButton } from './RepeatButton';
 import { ShuffleButton } from './ShuffleButton';
 import { SeekBar } from './SeekBar';
@@ -189,6 +190,7 @@ const PlayerInfo = () => {
       >
         <Button
           // 这块 40px 的封面是「板子 B」里封面的 FLIP 起点/终点：面板按它实时量 rect
+          // （标记名见 features/player/constants.ts 的 COVER_ANCHOR_ATTR）
           data-player-cover
           className={cn(
             'size-10 shrink-0 transition-colors',
@@ -199,6 +201,9 @@ const PlayerInfo = () => {
             // 基色与左侧空态占位瓦片（bg-accent/40）一致，切换时瓦片不再变色。
             'p-0 border-none bg-accent/40 hover:bg-accent/40',
           )}
+          // 指针进来就把播放页那张大图解码好：面板的 640 与这里的 50 是两个 URL，
+          // 等面板挂载再解会撞在封面飞行里（见 preloadPanelCover）
+          onPointerEnter={() => preloadPanelCover(currentTrack?.album.picUrl)}
           onClick={openPlayerPage}
           type="button"
         >

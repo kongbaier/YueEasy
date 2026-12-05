@@ -108,8 +108,9 @@ export const PlayerPageQueue = () => {
   const { close } = usePlayerPage();
 
   const handleClear = () => {
-    // 清空队列：先退播放页（旧画面由转场快照淡出，展示的是清空前的内容），
-    // 退出去之后再清空，不让列表在眼前先变空。
+    // 清空队列：先退播放页，**退场动画跑完、面板卸下之后**再清（`afterExit`）。
+    // 这样淡出期间看到的一直是清空前的列表，播放栏封面也还在 —— 退场的封面 FLIP
+    // 不会因为「目标瓦片没了」而静默失效。
     close(() => {
       clearQueue();
     });
@@ -119,7 +120,7 @@ export const PlayerPageQueue = () => {
 
   const handleRemove = (index: number) => {
     if (queue.length === 1) {
-      // 移除最后一首 = 清空队列：同样先关页面，动画结束再移除
+      // 移除最后一首 = 清空队列：同样先关页面，退场动画结束再移除
       close(() => removeFromQueue(index));
     } else {
       removeFromQueue(index);

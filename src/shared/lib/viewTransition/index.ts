@@ -49,8 +49,9 @@ export interface ViewTransitionOptions {
   kind?: ViewTransitionKind;
   /**
    * 转场结束时调用一次（含「没做转场」的退化路径）。
-   * 用于把原本挂在退出动画上的收尾动作（如 `playerPageStore` 的 afterClose）
-   * 挂到真正的转场生命周期上，而不是自己猜一个 setTimeout。
+   * 用于把「原本只能猜一个 setTimeout」的收尾挂到真正的转场生命周期上。
+   * 注意播放页开合不走这里（它是 live 板子），那边的收尾是
+   * `usePlayerPage().close(afterExit)`，挂在退场动画的完成上。
    */
   onFinish?: () => void;
 }

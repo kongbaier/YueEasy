@@ -5,9 +5,11 @@ import { setFullscreen } from '@/tauri/window';
 import { cn } from '@/shared/utils/cn';
 import { PLAYER_PAGE_PATH } from '@/features/player/hooks/usePlayerPage';
 import { usePlayerPanelStore } from '@/features/player/stores/playerPanelStore';
+import { PLAYER_FLIP_MS } from '@/features/player/constants';
 import PlayerPanel from '@/features/player/PlayerPanel';
 import { SidebarProvider } from '@/shared/ui/sidebar';
 import { useFocusNavigation } from '@/shared/hooks/useFocusNavigation';
+import { usePrefersReducedMotion } from '@/shared/hooks/usePrefersReducedMotion';
 import { AppHeader } from './AppHeader';
 import { AppSidebar } from './AppSidebar';
 import { PageTitleProvider } from './PageTitleContext';
@@ -25,11 +27,14 @@ export function AppLayout() {
    * 板子 A 什么时候让位：
    * - 进场：面板一出现就让位（两者同时淡变）；
    * - 退场：**进入退出相位时就回来**（`closing` 一翻就淡入），而不是等面板淡出跑完
-   *   （`visible` 变 false）才回来 —— 那样背景会「等图片到位了才开始变」。
+   *   （回到 `closed`）才回来 —— 那样背景会「等图片到位了才开始变」。
    */
-  const panelVisible = usePlayerPanelStore((s) => s.visible);
-  const panelClosing = usePlayerPanelStore((s) => s.closing);
+  const panelVisible = usePlayerPanelStore((s) => s.phase !== 'closed');
+  const panelClosing = usePlayerPanelStore((s) => s.phase === 'closing');
   const appBoardDimmed = panelVisible && !panelClosing;
+  // 系统要求减少动效：板子 A 不做 300ms 淡变（面板那边同样零时长，见
+  // usePlayerPanelTransition —— 两边必须一起退化，否则会变成「板子 B 瞬切、板子 A 慢慢淡」）
+  const reduceMotion = usePrefersReducedMotion();
 
   /**
    * 「离开 /player」这一个观察点是**所有出口的兜底**（返回键、侧栏跳转、面板里的
@@ -53,18 +58,29 @@ export function AppLayout() {
   /**
    * 上面那条只在「/player → 别处」时成立；面板**还没走到 /player** 就已被导航打断
    * （进场淡变的 300ms 里点了面板里的链接）时 URL 是从原页面变走的，那条抓不到。
-   * 所以再补一条：面板在场 + `closing` 未开始 + pathname 变了 ⇒ 它就是「离开播放页」。
+   * 所以再补一条：面板正在进场/已在场 + pathname 变了 ⇒ 它就是「离开播放页」。
    *
-   * 进场不会被误伤：`show()` 不改 pathname，进场跑完那次 `navigate('/player')`
+   * 进场不会被误伤：`open()` 不改 pathname，进场跑完那次 `navigate('/player')`
    * 进来直接命中 early return。`close()` 先导航、后 `startClosing`，走到这里时
-   * `closing` 已为 true，也不会重复起退场动画。
+   * 相位已是 `closing`，也不会重复起退场动画。
    */
   useEffect(() => {
     if (pathname === PLAYER_PAGE_PATH) return;
     const store = usePlayerPanelStore.getState();
-    if (!store.visible || store.closing) return;
+    if (store.phase !== 'opening' && store.phase !== 'open') return;
     store.startClosing();
   }, [pathname]);
+
+  /**
+   * 「URL 已经是 /player、但相位还是 closed」：刷新在播放页 / 前进后退回到播放页。
+   * 这种入口没有「点封面」那个动作，得把相位补上，否则 URL 是播放页、画面是空壳。
+   * `open()` 在 opening/open 上幂等，所以这条不用判条件也不会把正在跑的进场
+   * 重新打一次。
+   */
+  useEffect(() => {
+    if (!onPlayerPage) return;
+    usePlayerPanelStore.getState().open();
+  }, [onPlayerPage]);
 
   return (
     <PageTitleProvider>
@@ -78,13 +94,18 @@ export function AppLayout() {
           {/* ═══ 板子 A：应用（外壳 + 当前页）═══
               进入播放页时整块淡出：面板在场时它 `opacity-0 invisible` ——
               `invisible` 不只是看不见，还让它退出焦点序列与辅助技术树（比 inert 便宜）。
-              **必须保持挂载与布局**：下面那块板子（`PlayerPanel`）的交叉淡变依赖它也活着。 */}
+              **必须保持挂载与布局**：下面那块板子（`PlayerPanel`）的交叉淡变依赖它也活着，
+              封面 FLIP 也要按它里面的 40px 瓦片实时量起点 / 终点。
+              时长与面板共用 `PLAYER_FLIP_MS`（唯一来源，见 features/player/constants）。 */}
           <div
             className={cn(
               'relative flex flex-1 flex-col overflow-hidden',
-              'transition-[opacity,visibility] duration-300',
+              'transition-[opacity,visibility]',
               appBoardDimmed && 'invisible opacity-0',
             )}
+            style={{
+              transitionDuration: reduceMotion ? '0ms' : `${PLAYER_FLIP_MS}ms`,
+            }}
           >
             <div className="relative flex flex-1 overflow-hidden">
               <AppSidebar />

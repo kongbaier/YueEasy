@@ -11,24 +11,73 @@ import { create } from 'zustand';
  * - 播放页是另一块板子，挂在**布局层**（`AppLayout`），不参与 outlet 换页，
  *   进入时 `opacity 0 → 1`，退出时反过来。
  *
- * `/player` 路由仍然存在，但只做 URL / 返回键的镜像：进场动画跑完才导航进去
- * （那时应用那块板子已经不可见，卸掉它没人看得见）；退出时先导航回来
- * （应用板子先回到文档里、当底下的那块），再淡出面板。
+ * 相位是**唯一真相**（不是 `visible` + `closing` 两个 bool 在他们能组合出的 4 种状态里
+ * 靠约定挑 3 种用）：
+ *
+ * ```
+ * closed ──open──▶ opening ──markOpen──▶ open
+ *   ▲                  │                  │
+ *   │                  └──startClosing────┤
+ *   │                                     ▼
+ *   └──────finishClosing────────────── closing
+ *                                         │
+ *                        open ◀───────────┘   （退场中途重新打开 = 反向）
+ * ```
+ *
+ * 相位从哪来、到哪去都写在动作里：`open()` 在 `closing` 上也能用（反向进场），
+ * 在 `opening|open` 上是幂等的；`startClosing()` / `markOpen()` / `finishClosing()`
+ * 都只在自己的来源相位上生效，其它相位一律不动。调用方不需要 `if` 判条件 —— 这正是
+ * 「联动动作写在命令根部」的意思。
  */
+export type PlayerPanelPhase = 'closed' | 'opening' | 'open' | 'closing';
+
 interface PlayerPanelState {
-  /** 面板是否在文档里（进场动画开始 → 退场动画结束） */
-  visible: boolean;
-  /** 退场相位：面板还在，正在淡出 */
-  closing: boolean;
-  show: () => void;
+  phase: PlayerPanelPhase;
+  /**
+   * 退场**动画跑完、面板卸下之后**要执行的一次性收尾。
+   * 用于「先退页面、再清空队列」这类动作：动画期间列表保持原样（退场看得见的是旧画面），
+   * 也让封面 FLIP 还能量到仍然存在的播放栏封面。
+   */
+  afterExit: (() => void) | null;
+  /** closed | closing → opening（退场中途重新打开 = 反向进场） */
+  open: () => void;
+  /** opening | open → closing（其它相位幂等） */
   startClosing: () => void;
-  hide: () => void;
+  /** opening → open（进场动画跑完） */
+  markOpen: () => void;
+  /** closing → closed（退场动画跑完，面板该卸下了），顺带跑掉 `afterExit` */
+  finishClosing: () => void;
+  /** 登记退场收尾（只登记，不触发；`close(afterExit)` 用） */
+  scheduleAfterExit: (fn: (() => void) | undefined) => void;
 }
 
-export const usePlayerPanelStore = create<PlayerPanelState>()((set) => ({
-  visible: false,
-  closing: false,
-  show: () => set({ visible: true, closing: false }),
-  startClosing: () => set((s) => (s.visible ? { closing: true } : s)),
-  hide: () => set({ visible: false, closing: false }),
+export const usePlayerPanelStore = create<PlayerPanelState>()((set, get) => ({
+  phase: 'closed',
+  afterExit: null,
+
+  open: () =>
+    set((s) =>
+      s.phase === 'closed' || s.phase === 'closing' ? { phase: 'opening' } : s,
+    ),
+
+  startClosing: () =>
+    set((s) =>
+      s.phase === 'opening' || s.phase === 'open' ? { phase: 'closing' } : s,
+    ),
+
+  markOpen: () => set((s) => (s.phase === 'opening' ? { phase: 'open' } : s)),
+
+  finishClosing: () => {
+    if (get().phase !== 'closing') return;
+    // 先落相位（面板随之卸载），再跑收尾：收尾可能改队列 / 把当前曲置空，
+    // 若还在 closing 相位上，面板的安全网会再触发一次 close()
+    const { afterExit } = get();
+    set({ phase: 'closed', afterExit: null });
+    afterExit?.();
+  },
+
+  scheduleAfterExit: (fn) => {
+    // 不传就不动：`close()` 会被安全网 / 布局层重复调用，无条件覆盖会把真正的收尾弄丢
+    if (fn) set({ afterExit: fn });
+  },
 }));
