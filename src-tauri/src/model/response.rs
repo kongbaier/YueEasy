@@ -82,7 +82,8 @@ pub struct SongDto {
 pub struct UserDto {
     #[serde(default)]
     pub user_id: i64,
-    #[serde(default)]
+    /// 注销 / 风控账号会回 null（评论里实测存在）。
+    #[serde(default, deserialize_with = "de_string_nullable")]
     pub nickname: String,
     #[serde(default)]
     pub avatar_url: Option<String>,
@@ -808,7 +809,8 @@ pub struct BeRepliedDto {
     pub be_replied_comment_id: i64,
     #[serde(default)]
     pub user: Option<UserDto>,
-    #[serde(default)]
+    /// 已被删除 / 屏蔽的楼中楼回 `content: null` + `status: -5`（实测）。
+    #[serde(default, deserialize_with = "de_string_nullable")]
     pub content: String,
 }
 
@@ -819,7 +821,8 @@ pub struct CommentDto {
     pub comment_id: i64,
     #[serde(default)]
     pub user: Option<UserDto>,
-    #[serde(default)]
+    /// 与楼中楼同形：被删 / 屏蔽时可能回 null（这里只兜住，不负责展示）。
+    #[serde(default, deserialize_with = "de_string_nullable")]
     pub content: String,
     #[serde(default)]
     pub time: Option<i64>,
@@ -1140,5 +1143,51 @@ mod tests {
 
         assert_eq!(dto.core.name, "");
         assert_eq!(dto.core.artists[0].name, "");
+    }
+
+    /// 实测（`/api/v1/resource/comments/R_SO_4_29732958` 里被删的那条楼中楼）：
+    /// 被删除 / 屏蔽的楼中楼回 `content: null`（`status: -5`），注销账号的 `nickname` 也会是
+    /// null。`#[serde(default)]` 只兜缺失字段、不兜 null，于是整页评论 decode 失败
+    /// （`invalid type: null, expected a string`）—— 表现为「看评论偶发报错」。
+    #[test]
+    fn comment_page_tolerates_null_content_and_nickname() {
+        let value = json!({
+            "code": 200,
+            "total": 2,
+            "more": true,
+            "comments": [
+                {
+                    "commentId": 7745788455i64,
+                    "user": { "userId": 1684759525, "nickname": "FeuilleHojas" },
+                    "content": "正常评论",
+                    "time": 1600000000000i64,
+                    "likedCount": 3,
+                    "beReplied": [
+                        {
+                            "beRepliedCommentId": 1381602898i64,
+                            "user": { "userId": 1684759525, "nickname": null },
+                            "content": null,
+                            "status": -5
+                        }
+                    ]
+                },
+                {
+                    "commentId": 1,
+                    "user": { "userId": 0, "nickname": null },
+                    "content": null
+                }
+            ]
+        });
+
+        let dto: CommentPageResponseDto =
+            serde_json::from_value(value).expect("decode comment page with null bodies");
+
+        assert_eq!(dto.comments.len(), 2);
+        assert_eq!(dto.comments[0].content, "正常评论");
+        let replies = dto.comments[0].be_replied.as_ref().expect("beReplied");
+        assert_eq!(replies[0].content, "");
+        assert_eq!(replies[0].user.as_ref().expect("user").nickname, "");
+        assert_eq!(dto.comments[1].content, "");
+        assert_eq!(dto.comments[1].user.as_ref().expect("user").nickname, "");
     }
 }

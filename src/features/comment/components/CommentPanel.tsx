@@ -14,6 +14,12 @@ import type { Comment } from '@/shared/types/uiModels';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/**
+ * 被删除 / 屏蔽的楼中楼：服务端回 `content: null`（`status` 为负），Rust 层归一成空串。
+ * 保留这一行（父评论可能在回复它）但别留一个空白气泡。
+ */
+const DELETED_COMMENT = '该评论已删除';
+
 const formatTime = (ts: number) => {
   const d = new Date(ts);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -73,7 +79,7 @@ const CommentItem = ({ comment }: { comment: Comment }) => (
                 '@'
               )}
             </span>{' '}
-            {reply.content}
+            {reply.content || DELETED_COMMENT}
           </p>
         ))}
       </div>
