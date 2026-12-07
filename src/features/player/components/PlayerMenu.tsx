@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '../hooks/usePlayer';
+import { FmTrashButton } from './FmTrashButton';
 import type { TabKeys } from '../PlayerPanel';
 
 export const PlayerMenu = ({
@@ -19,7 +20,7 @@ export const PlayerMenu = ({
   tabKey: TabKeys;
   changeShowTab: (tab: TabKeys) => void;
 }) => {
-  const { currentTrack } = usePlayer();
+  const { currentTrack, isFm } = usePlayer();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
 
@@ -35,9 +36,10 @@ export const PlayerMenu = ({
   }, [moreOpen]);
 
   const showComments = tabKey === 'comments';
-  const showQueue = tabKey === 'queue';
+  const showQueue = !isFm && tabKey === 'queue';
 
   const handleToggle = (tab: TabKeys) => {
+    if (isFm && tab === 'queue') return; // 漫游没有播放列表
     if (tab === tabKey) {
       changeShowTab('lyrics');
     } else {
@@ -60,18 +62,27 @@ export const PlayerMenu = ({
       >
         <MessageCircleMore className="size-5" strokeWidth={1.5} />
       </Button>
-      <Button
-        className={cn(
-          showQueue
-            ? 'text-primary hover:text-primary'
-            : 'text-foreground hover:bg-transparent hover:text-primary',
-        )}
-        onClick={() => handleToggle('queue')}
-        size="icon-lg"
-        variant={showQueue ? 'secondary' : 'ghost'}
-      >
-        <ListMusic className="size-5" strokeWidth={1.5} />
-      </Button>
+      {/* 漫游下队列是流式推荐（不存在「播放列表」）→ 队列按钮换成「不感兴趣」 */}
+      {isFm ? (
+        <FmTrashButton
+          iconClassName="size-5"
+          size="icon-lg"
+          strokeWidth={1.5}
+        />
+      ) : (
+        <Button
+          className={cn(
+            showQueue
+              ? 'text-primary hover:text-primary'
+              : 'text-foreground hover:bg-transparent hover:text-primary',
+          )}
+          onClick={() => handleToggle('queue')}
+          size="icon-lg"
+          variant={showQueue ? 'secondary' : 'ghost'}
+        >
+          <ListMusic className="size-5" strokeWidth={1.5} />
+        </Button>
+      )}
       <div className="relative" ref={moreRef}>
         <Button
           onClick={() => setMoreOpen((v) => !v)}

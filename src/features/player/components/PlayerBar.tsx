@@ -6,9 +6,8 @@ import {
   Music,
   Pause,
   Play,
-  ThumbsDown,
 } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import { Button } from '@/shared/ui/button';
 import { FollowTooltip } from '@/features/player/components/FollowTooltip';
 import { useMediaSession } from '@/features/player/hooks/useMediaSession';
@@ -16,7 +15,6 @@ import { usePlayerKeyboard } from '@/features/player/hooks/usePlayerKeyboard';
 import { useProgress } from '@/features/player/hooks/useProgress';
 import { usePlayer } from '@/features/player/hooks/usePlayer';
 import { formatDuration } from '@/shared/utils/format';
-import { toast } from '@/shared/lib/toast';
 import { cn } from '@/shared/utils/cn';
 import { getNcmImageUrl } from '@/shared/utils/image';
 import { formatQueueCount } from '@/shared/utils/format';
@@ -25,6 +23,7 @@ import { useDevicePixelRatio } from '@/shared/hooks/useDevicePixelRatio';
 import { usePlayerPage } from '@/features/player/hooks/usePlayerPage';
 import { useQueueDrawer } from '@/features/player/hooks/useQueuePanel';
 import { preloadPanelCover } from '@/features/player/panel-cover';
+import { FmTrashButton } from './FmTrashButton';
 import { RepeatButton } from './RepeatButton';
 import { ShuffleButton } from './ShuffleButton';
 import { SeekBar } from './SeekBar';
@@ -256,22 +255,8 @@ const PlayerInfo = () => {
 };
 
 const PlayerMenu = () => {
-  const { currentTrack, queueLength, isFm, fmTrash } = usePlayer();
+  const { currentTrack, queueLength, isFm } = usePlayer();
   const { toggle: toggleQueuePanel } = useQueueDrawer();
-  const [trashPending, setTrashPending] = useState(false);
-
-  const handleFmTrash = async () => {
-    if (trashPending) return;
-    setTrashPending(true);
-    try {
-      await fmTrash();
-      toast.success('已减少此类推荐');
-    } catch {
-      toast.error('操作失败，请重试');
-    } finally {
-      setTrashPending(false);
-    }
-  };
 
   return (
     <div className="flex-1 flex items-center justify-end gap-1 lg:gap-2">
@@ -281,21 +266,16 @@ const PlayerMenu = () => {
 
       <LyricsToggle />
 
-      <Button
-        className="text-foreground hover:bg-transparent hover:text-primary"
-        disabled={trashPending}
-        onClick={isFm ? handleFmTrash : toggleQueuePanel}
-        size="icon"
-        title={isFm ? '不感兴趣' : undefined}
-        variant="ghost"
-      >
-        {isFm ? (
-          trashPending ? (
-            <Loader2 className="size-4.5 animate-spin" />
-          ) : (
-            <ThumbsDown className="size-4.5" />
-          )
-        ) : (
+      {/* 漫游没有播放列表（流式推荐，不是用户排的列表）→ 队列按钮换成「不感兴趣」 */}
+      {isFm ? (
+        <FmTrashButton />
+      ) : (
+        <Button
+          className="text-foreground hover:bg-transparent hover:text-primary"
+          onClick={toggleQueuePanel}
+          size="icon"
+          variant="ghost"
+        >
           <span className="relative">
             <ListMusic className="size-4.5" />
             {queueLength > 0 && (
@@ -304,8 +284,8 @@ const PlayerMenu = () => {
               </span>
             )}
           </span>
-        )}
-      </Button>
+        </Button>
+      )}
     </div>
   );
 };

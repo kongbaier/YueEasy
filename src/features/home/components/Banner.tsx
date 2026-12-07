@@ -1,13 +1,14 @@
-import { Disc3, Loader2, Mic2, Play, Radio } from 'lucide-react';
+import { Disc3, Loader2, LogOut, Mic2, Pause, Play, Radio } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useContainerWidth } from '@/shared/hooks/useContainerWidth';
 import { ParallaxCarousel } from '@/shared/ui/carousel';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Button } from '@/shared/ui/button';
-import { DecodedImage } from '@/shared/ui/image';
+import { CrossfadeImage, DecodedImage } from '@/shared/ui/image';
 import { getNcmImageUrl } from '@/shared/utils/image';
+import { useCoverPan } from '../hooks/useCoverPan';
 import { useFmCardViewModel } from '../hooks/useFmCardViewModel';
 import { useNewAlbumsCardViewModel } from '../hooks/useNewAlbumsCardViewModel';
 import { useTopArtistsCardViewModel } from '../hooks/useTopArtistsCardViewModel';
@@ -144,14 +145,53 @@ const BannerCarousel = () => {
 };
 
 const FmCard = () => {
-  const { isFm, displaySong, showFmSkeleton, pending, startFm, isLoading } =
-    useFmCardViewModel();
+  const {
+    isFm,
+    playing,
+    hasFmStream,
+    displaySong,
+    showFmSkeleton,
+    pending,
+    exiting,
+    startFm,
+    exitFm,
+    isLoading,
+  } = useFmCardViewModel();
   const coverUrl = displaySong?.album?.picUrl;
   const songName = displaySong?.name;
   const artistNames = displaySong?.artists?.map((a) => a.name).join(' / ');
+  // 按钮是「漫游传输控制」：只跟真实播放态走（不是「漫游中」就一直显示暂停）
+  const fmPlaying = isFm && playing;
+  // 卡片上的动作文案：按「当前是否在漫游 / 有没有可恢复的漫游流」分三档
+  const actionLabel = isFm
+    ? fmPlaying
+      ? '暂停私人漫游'
+      : '继续私人漫游'
+    : hasFmStream
+      ? '继续私人漫游'
+      : '开始私人漫游';
 
-  if (isLoading)
-    return <CardSkeleton className="col-span-2" />;
+  /**
+   * 封面「扫描」：方形封面按卡片宽度整幅铺开，再纵向匀速地从顶部扫到底部、再从底部扫回来，
+   * 无休止地来回（卡片是长条，`object-cover` 只能看到中间一条，永远看不全整张图）。
+   *
+   * 起跑时机：换歌 → 先停住并回到顶部，等新图**解码完 + 交叉淡出跑完**（`onSettled`）
+   * 才从顶部开跑；否则新图淡进来的时候已经在半路上了。
+   */
+  const coverSrc = coverUrl ? getNcmImageUrl(coverUrl, 640) : undefined;
+  const [settledCover, setSettledCover] = useState<string>();
+  const [coverSeed, setCoverSeed] = useState(coverSrc);
+  if (coverSeed !== coverSrc) {
+    // 换图（含首次出图）→ 清掉「已就位」，等 CrossfadeImage 通知淡入完成再起跑
+    setCoverSeed(coverSrc);
+    setSettledCover(undefined);
+  }
+  const { clipRef: coverClipRef, panRef: coverPanRef } = useCoverPan(
+    coverSrc,
+    settledCover,
+  );
+
+  if (isLoading) return <CardSkeleton className="col-span-2" />;
 
   return (
     <div
@@ -175,14 +215,27 @@ const FmCard = () => {
         <>
           {coverUrl ? (
             <>
-              {/* 封面清晰铺底：object-cover 完整展示，不加整体 blur */}
-              <DecodedImage
-                alt={songName ?? '私人漫游'}
-                className="size-full object-cover"
-                containerClassName="absolute inset-0"
-                decoding="async"
-                src={getNcmImageUrl(coverUrl, 640)}
-              />
+              {/* 方形封面铺满卡片宽度（高度 ≈ 卡片高的 2.4 倍），纵向溢出部分由
+                  `useCoverPan` 在裁切窗口里平移着「扫」过去 —— 高度不被压缩，所以能看全整张图。 */}
+              <div
+                className="absolute inset-0 overflow-hidden"
+                ref={coverClipRef}
+              >
+                <div
+                  // `min-h-full` 是安全网：万一卡片比图还高（布局改了长宽比），图就拉满卡片
+                  // 而不是在下方留空；那种情况下 `overflow <= 0`，不扫，回到原来的裁切观感
+                  className="absolute inset-x-0 top-0 aspect-square min-h-full"
+                  ref={coverPanRef}
+                >
+                  {/* 换源仍然交叉淡出（同 Cover / 播放栏缩略图）；淡完之后才通知扫描起跑 */}
+                  <CrossfadeImage
+                    alt={songName ?? '私人漫游'}
+                    decoding="async"
+                    onSettled={setSettledCover}
+                    src={getNcmImageUrl(coverUrl, 640)}
+                  />
+                </div>
+              </div>
               {/* 底部 40% 高度遮罩：mask 纵向渐变让文字区颜色渐隐（去掉 backdrop-blur，省一块常驻 GPU 合成层） */}
               <div className="absolute bottom-0 left-0 right-0 h-[40%] bg-linear-to-t from-black/80 via-black/40 to-transparent mask-[linear-gradient(to_top,black,transparent)] mask-size-[100%_100%]" />
             </>
@@ -204,13 +257,21 @@ const FmCard = () => {
                 私人漫游
               </h3>
               <p className="text-xs text-white/60">
-                {isFm ? '正在为你播放…' : '为你持续推荐喜欢的音乐'}
+                {isFm
+                  ? playing
+                    ? '正在为你播放…'
+                    : '已暂停'
+                  : hasFmStream
+                    ? '点击继续上次的漫游'
+                    : '为你持续推荐喜欢的音乐'}
               </p>
             </div>
           )}
 
           {coverUrl && (
-            <div className="absolute left-3 bottom-3 right-16 min-w-0">
+            <div
+              className={`absolute left-3 bottom-3 min-w-0 ${isFm ? 'right-24' : 'right-16'}`}
+            >
               <span className="inline-flex items-center gap-1 text-[10px] font-medium text-white/60">
                 <Radio className="size-3" />
                 私人漫游
@@ -224,29 +285,63 @@ const FmCard = () => {
             </div>
           )}
 
-          {/* 右下角播放键 */}
-          <button
-            aria-label={isFm ? '打开私人漫游' : '开始私人漫游'}
-            className="absolute right-3 bottom-3 flex size-10 md:size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/40 ring-1 ring-white/20 transition-transform duration-200 hover:scale-110 active:scale-95 disabled:pointer-events-none disabled:opacity-70"
-            disabled={pending}
-            onClick={(e) => {
-              e.stopPropagation();
-              // 漫游中点击播放键视为打开播放页
-              startFm(isFm);
-            }}
-            type="button"
-          >
-            {pending ? (
-              <Loader2 className="size-5 animate-spin" />
-            ) : (
-              <Play className="ml-0.5 size-5 fill-current" />
+          {/* 右下角：漫游中多一枚「退出私人漫游」的安静小圆钮，在播放键左边；
+              两者都不导航（导航归整卡点击）。 */}
+          <div className="absolute right-3 bottom-3 flex items-center gap-2">
+            {isFm && (
+              <button
+                aria-label="退出私人漫游"
+                className="flex size-8 items-center justify-center rounded-full bg-white/20 text-white/90 ring-1 ring-white/25 backdrop-blur-md transition-colors hover:bg-white/30 hover:text-white disabled:pointer-events-none disabled:opacity-50"
+                disabled={exiting || pending}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  // 只切内容源（漫游流留着，下次接着听），不导航
+                  void exitFm();
+                }}
+                title="退出私人漫游"
+                type="button"
+              >
+                {exiting ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <LogOut className="size-4" strokeWidth={1.8} />
+                )}
+              </button>
             )}
-          </button>
 
-          {isFm && (
+            {/* 播放键：**直接播放 / 暂停，不导航** */}
+            <button
+              aria-label={actionLabel}
+              className="flex size-10 md:size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/40 ring-1 ring-white/20 transition-transform duration-200 hover:scale-110 active:scale-95 disabled:pointer-events-none disabled:opacity-70"
+              disabled={pending || exiting}
+              onClick={(e) => {
+                e.stopPropagation();
+                // false = 不进入播放页：漫游中即暂停 / 继续，未进入时即开始漫游
+                startFm(false);
+              }}
+              title={actionLabel}
+              type="button"
+            >
+              {pending ? (
+                <Loader2 className="size-5 animate-spin" />
+              ) : fmPlaying ? (
+                <Pause className="size-5 fill-current" />
+              ) : (
+                <Play className="ml-0.5 size-5 fill-current" />
+              )}
+            </button>
+          </div>
+
+          {(isFm || hasFmStream) && (
             <span className="absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-medium text-white/80 backdrop-blur-sm">
-              <span className="size-1.5 animate-pulse rounded-full bg-primary" />
-              播放中
+              <span
+                className={
+                  fmPlaying
+                    ? 'size-1.5 animate-pulse rounded-full bg-primary'
+                    : 'size-1.5 rounded-full bg-white/40'
+                }
+              />
+              {isFm ? (playing ? '播放中' : '已暂停') : '上次播放'}
             </span>
           )}
           <CardHoverLight />

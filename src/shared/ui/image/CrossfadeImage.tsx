@@ -2,7 +2,7 @@ import { cn } from '@/shared/utils/cn';
 import { useDecodedSrc } from '@/shared/hooks/useDecodedSrc';
 import { usePrefersReducedMotion } from '@/shared/hooks/usePrefersReducedMotion';
 import { ImagePlaceholder } from './ImagePlaceholder';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const defaultAnimateOut = (el: HTMLElement, opts: KeyframeAnimationOptions) =>
   el.animate([{ opacity: 1 }, { opacity: 0 }], opts);
@@ -26,6 +26,13 @@ interface CrossfadeImageProps extends React.ImgHTMLAttributes<HTMLImageElement> 
   animateOut?: (el: HTMLElement, opts: KeyframeAnimationOptions) => Animation;
   /** 控制反转：调用方自定义"进场动画"，默认淡入 */
   animateIn?: (el: HTMLElement, opts: KeyframeAnimationOptions) => Animation;
+  /**
+   * 图片真正到位（新图已解码，且淡入淡出已跑完、旧图已卸下）时回调，参数是当时显示的 src。
+   *
+   * 用于「等换图完成再起跑」的联动（如漫游卡的封面扫描）：首次出现（无交叉淡出）也会回调，
+   * 所以调用方不需要自己区分「首图 / 换图」。同一个 src 只回调一次。
+   */
+  onSettled?: (src: string) => void;
 }
 
 /**
@@ -49,6 +56,7 @@ export const CrossfadeImage = ({
   easing = 'ease-out',
   animateOut = defaultAnimateOut,
   animateIn = defaultAnimateIn,
+  onSettled,
   ...props
 }: CrossfadeImageProps) => {
   const reduceMotion = usePrefersReducedMotion();
@@ -71,6 +79,19 @@ export const CrossfadeImage = ({
 
   const prevNodeRef = useRef<HTMLImageElement>(null);
   const curNodeRef = useRef<HTMLImageElement>(null);
+
+  /** 已上报过的 src：`previous` 出现（= 新一轮换图开始）时清掉，同一个 src 可再次上报。 */
+  const settledRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (previous) {
+      settledRef.current = undefined;
+      return;
+    }
+    // `previous` 为空 = 交叉淡出跑完了（或本来就不需要淡：首图 / 减少动效）
+    if (!current || settledRef.current === current) return;
+    settledRef.current = current;
+    onSettled?.(current);
+  }, [current, previous, onSettled]);
 
   useLayoutEffect(() => {
     if (!previous) return;

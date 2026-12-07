@@ -39,10 +39,17 @@ export type TabKeys = (typeof tabs)[number]['key'];
  * 「effect 里顺手导航」那种依赖 React 清理语义的时序。
  */
 export default function PlayerPanel() {
-  const { currentTrack } = usePlayer();
+  const { currentTrack, isFm } = usePlayer();
   const { close } = usePlayerPage();
   const { panelRef, coverRef } = usePlayerPanelTransition();
   const [showTab, setShowTab] = useState<TabKeys>('lyrics');
+
+  /**
+   * 漫游没有「播放列表」：面板常驻（KeepAlive 式），停在上次的「队列」页签然后
+   * 进入漫游的路径是真实存在的（先开面板看队列 → 关面板 → home 点漫游卡 → 面板再开）。
+   * 所以状态照样保留，只在渲染时按来源收窄 —— 不在 effect 里回写 state。
+   */
+  const activeTab: TabKeys = isFm && showTab === 'queue' ? 'lyrics' : showTab;
 
   const changeShowTab = (tab: TabKeys) => {
     setShowTab(tab);
@@ -84,7 +91,7 @@ export default function PlayerPanel() {
               <PlayerPageProgress />
               <PlayerPageControls />
               <PlayerPageVolume />
-              <PlayerMenu tabKey={showTab} changeShowTab={changeShowTab} />
+              <PlayerMenu changeShowTab={changeShowTab} tabKey={activeTab} />
             </React.Fragment>
           )}
         </div>
@@ -94,7 +101,7 @@ export default function PlayerPanel() {
             return (
               <Activity
                 key={tab.key}
-                mode={tab.key === showTab ? 'visible' : 'hidden'}
+                mode={tab.key === activeTab ? 'visible' : 'hidden'}
               >
                 <tab.component />
               </Activity>
