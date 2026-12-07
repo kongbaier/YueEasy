@@ -7,7 +7,7 @@
 //
 // 依赖方向：service → stores / core / data-service / infra（tauri 经 data-service）。
 
-import type { QueueItem } from '@/shared/types/uiModels';
+import type { QueueItem, Song } from '@/shared/types/uiModels';
 import type { RepeatMode, Track } from '@/shared/types/player';
 import {
   AUDIO_QUALITY_OPTIONS,
@@ -721,7 +721,7 @@ export interface PlayerController {
   playFromIndex: (index: number) => Promise<void>;
   removeFromQueue: (index: number) => Promise<void>;
   clearQueue: () => void;
-  setContentSource: (source: ContentSource) => Promise<void>;
+  setContentSource: (source: ContentSource, seed?: Song[]) => Promise<void>;
   fmTrash: () => Promise<void>;
 
   /** 启动恢复：交给 queue store 重建两条 policy 并回填 transport 当前曲。 */
@@ -859,13 +859,29 @@ export const playerService: PlayerController = {
     useQueueStore.getState().clear();
     resetTransport();
   },
-  setContentSource: async (source) => {
+  setContentSource: async (source, seed) => {
     resetStreaks();
     const q = () => useQueueStore.getState();
     if (source === 'personal_fm') {
-      const tracks = await fetchFmWithRetry(); // 取数失败抛给调用方（viewmodel）提示
-      if (tracks.length === 0) return;
-      q().enterFm(tracks); // 整批入队：留 lookahead 供下一首预取
+      /**
+       * 漫游是**独立且稳定**的模块（有自己的队列与位置，与用户队列互不干扰）：
+       *
+       * - 已有漫游流（以前进入过，或重启后从快照恢复）→ **只切回来源并回到当前位置**，
+       *   不取新歌、不重置队列。否则「退出漫游 → 回到漫游」会把用户已经听到一半的那条
+       *   推荐流整批换掉（且每次换都会白白消耗一次 `/personal/fm`）。
+       * - 还没有流 → 用首页漫游卡片展示的那批候选歌播种（`seed`），保证
+       *   「卡片上展示的歌 = 进漫游第一首播的歌」；没拿到候选（卡片还没取到 / 直接
+       *   调用）才现场取一批。
+       */
+      if (fmPolicy.tracks.length === 0) {
+        const tracks = seed?.length
+          ? seed.map(songToQueueItem)
+          : await fetchFmWithRetry(); // 取数失败抛给调用方（viewmodel）提示
+        if (tracks.length === 0) return;
+        q().enterFm(tracks);
+      } else {
+        q().enterFm();
+      }
       const cur = q().currentTrack();
       if (cur) await resolveAndPlay(cur);
     } else {

@@ -101,6 +101,14 @@ export interface QueueState {
   repeat: Repeat;
   contentSource: ContentSource;
   fmPlayedIds: number[];
+  /**
+   * 漫游流自己的「当前位置」，**与活动源无关**。
+   *
+   * 漫游是独立模块：退出到用户队列后它的位置不能丢，否则「回到漫游」只能重新取一批歌
+   * （换掉用户正在听的那条流）。首页漫游卡也靠它显示「上次播放到哪首」，保证
+   * 「卡片上展示的歌 = 进漫游第一首播的歌」。
+   */
+  fmTrack: QueueItem | null;
 
   // ── 用户队列操作（作用于 queuePolicy，FM 时先切回 queue） ──
   playTrack: (track: QueueItem) => QueueItem | null;
@@ -123,7 +131,8 @@ export interface QueueState {
   restart: () => QueueItem | null;
 
   // ── FM ──
-  enterFm: (tracks: QueueItem[]) => void;
+  /** 进入漫游。`tracks` 为空 = **恢复**已有漫游流（位置不重置）；传了才播种新流。 */
+  enterFm: (tracks?: QueueItem[]) => void;
   exitFm: () => QueueItem | null;
   appendFm: (tracks: QueueItem[]) => void;
   removeFmCurrent: () => QueueItem | null;
@@ -147,13 +156,18 @@ export const useQueueStore = create<QueueState>()(
   persist(
     (set, get) => {
       // 把给定 policy 的低频字段镜像进 store（活动源变更 / 导航 / 队列变更后调用）。
-      const mirror = (policy: QueuePolicy | FmPolicy) =>
+      // 顺带镜像「漫游流当前位置」：漫游的导航也走 mirror（那时活动源就是 FM），
+      // 退出后这条镜像就停在离开时那一首 —— 恢复漫游 / 首页漫游卡都读它。
+      const mirror = (policy: QueuePolicy | FmPolicy) => {
+        const fmCur = fmPolicy.current();
         set({
           queue: policy.tracks.map(trackToQueueItem),
           currentIndex: policy.currentIndex(),
           order: policy instanceof FmPolicy ? 'sequential' : policy.order(),
           repeat: policy.repeatValue(),
+          fmTrack: fmCur ? trackToQueueItem(fmCur) : null,
         });
+      };
 
       // 用户队列操作前置：若在 FM 先切回 queue。
       const ensureQueue = () => {
@@ -169,6 +183,7 @@ export const useQueueStore = create<QueueState>()(
         repeat: 'off' as Repeat,
         contentSource: 'queue' as ContentSource,
         fmPlayedIds: [],
+        fmTrack: null,
 
         playTrack: (track) => {
           ensureQueue();
@@ -253,10 +268,15 @@ export const useQueueStore = create<QueueState>()(
         },
 
         enterFm: (tracks) => {
-          if (tracks.length === 0) return;
+          // 漫游是独立模块：传了 tracks 才播种（首次进入 / 流为空时服务层取的那批），
+          // 不传 = 只切回来源，位置（fmPolicy 的队列与索引）原样保留。
+          if (tracks && tracks.length > 0) {
+            fmPolicy.seedFrom(tracks.map(queueItemToTrack), 0);
+          } else if (fmPolicy.tracks.length === 0) {
+            return;
+          }
           set({ contentSource: 'personal_fm' });
           // 整批入队（而非只留首曲）：留出 lookahead —— 下一首可直接预取，不必等播完再发请求
-          fmPolicy.seedFrom(tracks.map(queueItemToTrack), 0);
           mirror(fmPolicy);
         },
         exitFm: () => {
@@ -292,6 +312,9 @@ export const useQueueStore = create<QueueState>()(
         snapshot: () => buildSnapshot(get().contentSource),
         restore: (snap) => {
           restoreFrom(snap);
+          // 漫游位置由持久化的 fmQueue / fmIndex 重建（快照里没有独立字段），
+          // 从 policy 现读：`seedFrom` 已把越界索引夹回合法范围。
+          const fmCur = fmPolicy.current();
           set({
             contentSource: snap.contentSource,
             queue: snap.queue,
@@ -299,6 +322,7 @@ export const useQueueStore = create<QueueState>()(
             order: snap.order,
             repeat: snap.repeat,
             fmPlayedIds: snap.fmPlayedIds,
+            fmTrack: fmCur ? trackToQueueItem(fmCur) : null,
           });
         },
       };

@@ -3,6 +3,10 @@
 // 组合 TrackQueue（流式队列），固定 sequential（无 shuffle）；Repeat 仅 off / one。
 // 语义：流式续歌 —— 手动 next 与自然结束都在已取曲内推进；耗尽（isExhausted）由外部
 // 适配层 fetch 后 append 续歌。曲目身份经 currentId 暴露给服务端「不感兴趣」上报。
+//
+// Repeat 是**自动播放**的终止策略，与手动导航无关：`next()`（手动点下一首 / 跳过不可播）
+// 永远推进到队列里的下一首，即使 repeat = one；只有 `handleAutoNext()`（自然结束）
+// 才因 one 停在当前曲。否则「单曲循环」会把漫游焊死在一首歌上，用户点什么都不动。
 
 import type { PlayerCoreTrack } from '@/shared/lib/player-core/models/track';
 import type { IPlaybackPolicy, Repeat } from '../types';
@@ -18,7 +22,6 @@ export class FmPolicy implements IPlaybackPolicy {
   }
 
   next(): PlayerCoreTrack | null {
-    if (this.repeat === 'one') return this.queue.current();
     const cur = this.queue.currentIdx();
     if (cur == null) {
       this.exhausted = true;
@@ -57,6 +60,8 @@ export class FmPolicy implements IPlaybackPolicy {
   }
 
   handleAutoNext(): PlayerCoreTrack | null {
+    // 只有自然结束尊重 repeat：one 原地重播（编排层据此走 replayCurrent，不重新取数）
+    if (this.repeat === 'one') return this.queue.current();
     return this.next();
   }
 

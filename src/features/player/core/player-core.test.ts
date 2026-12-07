@@ -231,13 +231,15 @@ describe('FmPolicy', () => {
     expect(fm.isExhausted).toBe(true);
   });
 
-  it('repeat one 重播当前', () => {
+  it('单曲循环只影响自然结束，手动 next 仍推进', () => {
     const fm = new FmPolicy();
     fm.setRepeat('one');
     fm.seed(track(100));
     fm.append([track(101)]);
-    expect(fm.next()!.id).toBe('100');
-    expect(fm.handleAutoNext()!.id).toBe('100');
+    // 手动下一首：不受 one 影响，正常推进（漫游下「下一首」永远取新推荐）
+    expect(fm.next()!.id).toBe('101');
+    // 自然结束：one 重播当前
+    expect(fm.handleAutoNext()!.id).toBe('101');
   });
 
   it('removeCurrent 下一首滑入', () => {
