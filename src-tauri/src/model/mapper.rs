@@ -447,6 +447,16 @@ pub fn map_artist_albums(d: response::ArtistAlbumResponseDto) -> ent::ArtistAlbu
     }
 }
 
+/// 新碟上架：`albums` 元素与专辑详情同形，直接复用 [`map_album`]。
+pub fn map_new_albums(d: response::NewAlbumsResponseDto) -> Vec<ent::Album> {
+    d.albums.into_iter().map(|a| map_album(Some(a))).collect()
+}
+
+/// 热门歌手：`artists` 元素与歌手详情同形，直接复用 [`map_artist`]。
+pub fn map_top_artists(d: response::TopArtistsResponseDto) -> Vec<ent::Artist> {
+    d.artists.into_iter().map(map_artist).collect()
+}
+
 pub fn map_user_detail(d: response::UserDetailResponseDto) -> ent::UserDetail {
     let playlist_count = d.profile.as_ref().and_then(|p| p.playlist_count);
     let create_time_ms = d.profile.as_ref().and_then(|p| p.create_time);

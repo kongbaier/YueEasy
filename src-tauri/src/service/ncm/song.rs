@@ -3,7 +3,9 @@
 use ncm_api_rs::Query;
 
 use super::{call, NcmService};
-use crate::model::entity::{AlbumDetail, LikeList, Lyric, PlayUrl, RecentSongs, Song, SongUrlResult};
+use crate::model::entity::{
+    Album, AlbumDetail, LikeList, Lyric, PlayUrl, RecentSongs, Song, SongUrlResult,
+};
 use crate::model::error::Result;
 use crate::model::{mapper, response};
 use crate::netease::client::{self, QueryExt};
@@ -21,6 +23,27 @@ impl NcmService {
         let dto: response::AlbumDetailResponseDto =
             call!(state, Query::new().p("id", id), album).await?;
         Ok(mapper::map_album_detail(dto))
+    }
+
+    /// 新碟上架（`/api/album/new`，公开接口，不要求登录）。
+    ///
+    /// `area` = `ALL` / `ZH` / `EA` / `KR` / `JP`；crate 缺省 `ALL` + `limit=30`。
+    pub async fn album_new(
+        state: &NcmState,
+        limit: Option<i64>,
+        offset: Option<i64>,
+        area: Option<String>,
+    ) -> Result<Vec<Album>> {
+        let dto: response::NewAlbumsResponseDto = call!(
+            state,
+            Query::new()
+                .o("limit", limit)
+                .o("offset", offset)
+                .o("area", area),
+            album_new
+        )
+        .await?;
+        Ok(mapper::map_new_albums(dto))
     }
 
     /// 播放地址（`/api/song/enhance/player/url/v1`，**eapi 通道**）。

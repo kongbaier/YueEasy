@@ -311,6 +311,30 @@ pub struct ArtistAlbumResponseDto {
     pub message: Option<String>,
 }
 
+/// `/api/album/new`：全部新碟（`albums` 数组，元素与专辑详情同形）。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewAlbumsResponseDto {
+    #[serde(default)]
+    pub albums: Vec<AlbumDto>,
+    #[serde(default)]
+    pub code: Option<i64>,
+    #[serde(default, alias = "msg")]
+    pub message: Option<String>,
+}
+
+/// `/api/artist/top`：热门歌手（`artists` 数组，元素与歌手详情同形）。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TopArtistsResponseDto {
+    #[serde(default)]
+    pub artists: Vec<ArtistDto>,
+    #[serde(default)]
+    pub code: Option<i64>,
+    #[serde(default, alias = "msg")]
+    pub message: Option<String>,
+}
+
 /// `/api/v1/user/detail/{uid}`：`profile` 是用户本体，level / listenSongs 在外层。
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -991,6 +1015,8 @@ impl_envelope!(
     RecentSongResponseDto,
     ArtistDetailResponseDto,
     ArtistAlbumResponseDto,
+    NewAlbumsResponseDto,
+    TopArtistsResponseDto,
     UserDetailResponseDto,
     CloudResponseDto,
     PlaylistSubscribeResponseDto,

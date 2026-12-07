@@ -1,4 +1,5 @@
-import { Loader2, Play, Radar, Radio } from 'lucide-react';
+import { Disc3, Loader2, Mic2, Play, Radio } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import React, { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useContainerWidth } from '@/shared/hooks/useContainerWidth';
@@ -8,7 +9,8 @@ import { Button } from '@/shared/ui/button';
 import { DecodedImage } from '@/shared/ui/image';
 import { getNcmImageUrl } from '@/shared/utils/image';
 import { useFmCardViewModel } from '../hooks/useFmCardViewModel';
-import { useRadarCardViewModel } from '../hooks/useRadarCardViewModel';
+import { useNewAlbumsCardViewModel } from '../hooks/useNewAlbumsCardViewModel';
+import { useTopArtistsCardViewModel } from '../hooks/useTopArtistsCardViewModel';
 import { useQuery } from '@tanstack/react-query';
 import { getBanners } from '../home-service';
 import type { Banner as BannerModel } from '@/shared/types/uiModels';
@@ -29,6 +31,15 @@ const CardHoverLight = () => (
     aria-hidden
     className="pointer-events-none absolute inset-0 bg-white opacity-0 transition-opacity duration-300 group-hover:opacity-10"
   />
+);
+
+/** 卡片请求期的骨架外壳：与真实卡片同形，切换时布局不跳。 */
+const CardSkeleton = ({ className = 'col-span-1' }: { className?: string }) => (
+  <div
+    className={`row-span-1 ${className} relative rounded-xl shadow-lg dark:shadow-none dark:ring-1 dark:ring-white/10`}
+  >
+    <Skeleton className="absolute inset-0 rounded-xl" shimmer />
+  </div>
 );
 
 /**
@@ -119,7 +130,7 @@ const BannerCarousel = () => {
               lazy
               // 横幅原图通常是 1920×1080 起步（部分 3000+）：直接挂 URL 等于给每屏都留一张
               // 全尺寸解码位图 + 全尺寸纹理。按卡片实际渲染尺寸（9:5，窗口再宽也到不了 1280）
-              // 限宽，和 FM / 雷达卡用 640 是同一个道理。
+              // 限宽，和 FM / 新碟 / 歌手卡用 640 是同一个道理。
               src={getNcmImageUrl(banner.bigImageUrl, 1280, 712)}
             />
             <div className="absolute right-3 top-3 drop-shadow-2xl text-xs bg-background rounded-sm px-1 py-0.5">
@@ -140,11 +151,7 @@ const FmCard = () => {
   const artistNames = displaySong?.artists?.map((a) => a.name).join(' / ');
 
   if (isLoading)
-    return (
-      <div className="row-span-1 col-span-2 relative rounded-xl shadow-lg dark:shadow-none dark:ring-1 dark:ring-white/10">
-        <Skeleton className="absolute inset-0 rounded-xl" shimmer />
-      </div>
-    );
+    return <CardSkeleton className="col-span-2" />;
 
   return (
     <div
@@ -249,99 +256,145 @@ const FmCard = () => {
   );
 };
 
-// 私人雷达卡片：首页圆形入口里的"私人雷达"歌单，点击跳转歌单页
-const RadarCard = () => {
-  const {
-    isLoggedIn,
-    coverUrl,
-    playlistName,
-    showRadarSkeleton,
-    goRadar,
-    isLoading,
-  } = useRadarCardViewModel();
+interface InfoCardProps {
+  /** 主图（专辑封面 / 歌手头像）；缺省时走渐变兜底 */
+  coverUrl?: string;
+  /** 左上角标：图标 + 文案 */
+  label: string;
+  icon: LucideIcon;
+  title: string;
+  subtitle?: string;
+  /** 无主图时的兜底底色 + 水印图标 */
+  fallbackClassName: string;
+  watermark: LucideIcon;
+  /** 点击 / Enter 激活；为空表示纯展示（不进 Tab 序列，也不留假点击面） */
+  onActivate?: () => void;
+}
 
-  if (isLoading)
-    return (
-      <div className="row-span-1 col-span-1 relative rounded-xl shadow-lg dark:shadow-none dark:ring-1 dark:ring-white/10">
-        <Skeleton className="absolute inset-0 rounded-xl" shimmer />
-      </div>
-    );
+/**
+ * 右列 1×1 信息卡（新碟 / 热门歌手）共用的外壳：主图 + 底部遮罩 + 角标 + 标题。
+ * 只做呈现——取数在各自 viewmodel，跳转也由 viewmodel 的 `goXxx` 传进来。
+ */
+const InfoCard = ({
+  coverUrl,
+  label,
+  icon: Icon,
+  title,
+  subtitle,
+  fallbackClassName,
+  watermark: Watermark,
+  onActivate,
+}: InfoCardProps) => {
+  const activate = onActivate
+    ? {
+        onClick: onActivate,
+        onKeyDown: (e: React.KeyboardEvent) => {
+          // 只认回车：空格是全站播放/暂停热键，不激活控件
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            onActivate();
+          }
+        },
+        role: 'button' as const,
+        tabIndex: 0,
+        'data-focus-item': true,
+      }
+    : {};
 
   return (
     <div
       className="row-span-1 col-span-1 group relative overflow-hidden rounded-xl shadow-lg dark:shadow-none dark:ring-1 dark:ring-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-      onClick={goRadar}
-      onKeyDown={(e) => {
-        // 只认回车：空格是全站播放/暂停热键，不激活控件
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          goRadar();
-        }
-      }}
-      role="button"
-      tabIndex={0}
+      {...activate}
     >
-      {showRadarSkeleton ? (
-        <Skeleton className="absolute inset-0 rounded-xl" shimmer />
+      {coverUrl ? (
+        <>
+          <DecodedImage
+            alt={title}
+            className="size-full object-cover"
+            containerClassName="absolute inset-0"
+            decoding="async"
+            src={getNcmImageUrl(coverUrl, 640)}
+          />
+          {/* 同 FM 卡：去掉 backdrop-blur，省一块常驻 GPU 合成层 */}
+          <div className="absolute bottom-0 left-0 right-0 h-[45%] bg-linear-to-t from-black/80 via-black/40 to-transparent mask-[linear-gradient(to_top,black,transparent)] mask-size-[100%_100%]" />
+        </>
       ) : (
         <>
-          {coverUrl ? (
-            <>
-              <DecodedImage
-                alt={playlistName}
-                className="size-full object-cover"
-                containerClassName="absolute inset-0"
-                decoding="async"
-                src={getNcmImageUrl(coverUrl, 640)}
-              />
-              {/* 同 FM 卡：去掉 backdrop-blur，省一块常驻 GPU 合成层 */}
-              <div className="absolute bottom-0 left-0 right-0 h-[45%] bg-linear-to-t from-black/80 via-black/40 to-transparent mask-[linear-gradient(to_top,black,transparent)] mask-size-[100%_100%]" />
-            </>
-          ) : (
-            <>
-              {/* 无封面兜底：雷达蓝渐变 + 品牌红辉光 + Radar 水印 */}
-              <div className="absolute inset-0 bg-linear-to-br from-[#12303f] via-[#14546e] to-[#081820]" />
-              <div className="absolute -top-10 -right-4 size-40 rounded-full bg-primary/25 blur-3xl transition-colors duration-300 group-hover:bg-primary/40" />
-              <Radar
-                className="absolute -bottom-3 -left-3 size-24 text-white/5"
-                strokeWidth={1}
-              />
-            </>
-          )}
-
-          {coverUrl ? (
-            <div className="absolute left-3 bottom-3 right-3 min-w-0">
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-white/60">
-                <Radar className="size-3" />
-                私人雷达
-              </span>
-              <p className="mt-0.5 truncate text-sm font-semibold text-white">
-                {playlistName}
-              </p>
-            </div>
-          ) : (
-            <div className="relative flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
-              <h3 className="text-base font-semibold tracking-wide text-white">
-                私人雷达
-              </h3>
-              <p className="text-xs text-white/60">
-                {isLoggedIn ? '为你定制专属歌单' : '登录后使用'}
-              </p>
-            </div>
-          )}
-          <CardHoverLight />
+          <div className={`absolute inset-0 ${fallbackClassName}`} />
+          <div className="absolute -top-10 -right-4 size-40 rounded-full bg-primary/25 blur-3xl transition-colors duration-300 group-hover:bg-primary/40" />
+          <Watermark
+            className="absolute -bottom-3 -left-3 size-24 text-white/5"
+            strokeWidth={1}
+          />
         </>
       )}
+
+      <div className="absolute left-3 bottom-3 right-3 min-w-0">
+        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-white/60">
+          <Icon className="size-3" />
+          {label}
+        </span>
+        <p className="mt-0.5 truncate text-sm font-semibold text-white">
+          {title}
+        </p>
+        {subtitle && (
+          <p className="truncate text-xs font-normal text-white/70">
+            {subtitle}
+          </p>
+        )}
+      </div>
+
+      <CardHoverLight />
     </div>
   );
 };
 
-// 心动模式暂未启用，该位置预留占位：与其它卡片一致的 shimmer 骨架
-const HeartbeatPlaceholder = () => {
+// 新碟上架：公开接口（未登录也有内容），只展示最新一张，点击进专辑页
+const NewAlbumCard = () => {
+  const { album, isPending, isError, refetch, goAlbum } =
+    useNewAlbumsCardViewModel();
+
+  if (isPending) return <CardSkeleton />;
+
+  // 失败给一个就地重试的落点；空数据只展示角标与渐变底，不留假点击面
+  const onActivate = album ? goAlbum : isError ? refetch : undefined;
+
   return (
-    <div className="row-span-1 col-span-1 relative rounded-xl shadow-lg dark:shadow-none dark:ring-1 dark:ring-white/10">
-      <Skeleton className="absolute inset-0 rounded-xl" shimmer />
-    </div>
+    <InfoCard
+      coverUrl={album?.picUrl}
+      fallbackClassName="bg-linear-to-br from-[#2b1a4d] via-[#3d2570] to-[#140d24]"
+      icon={Disc3}
+      label="新碟上架"
+      onActivate={onActivate}
+      subtitle={
+        album?.artist?.name ?? (isError ? '加载失败，点击重试' : '暂无新碟')
+      }
+      title={album?.name ?? '新碟上架'}
+      watermark={Disc3}
+    />
+  );
+};
+
+// 热门歌手：公开接口；副标题用实体里现成的专辑数 / 单曲数，点击进歌手页
+const TopArtistCard = () => {
+  const { artist, subtitle, isPending, isError, refetch, goArtist } =
+    useTopArtistsCardViewModel();
+
+  if (isPending) return <CardSkeleton />;
+
+  const onActivate = artist ? goArtist : isError ? refetch : undefined;
+
+  return (
+    <InfoCard
+      coverUrl={artist?.picUrl}
+      fallbackClassName="bg-linear-to-br from-[#0f3026] via-[#12594a] to-[#061a15]"
+      icon={Mic2}
+      label="热门歌手"
+      onActivate={onActivate}
+      subtitle={artist ? subtitle : isError ? '加载失败，点击重试' : '暂无数据'}
+      title={artist?.name ?? '热门歌手'}
+      watermark={Mic2}
+    />
   );
 };
 
@@ -363,8 +416,8 @@ export const Banner = () => {
         {isWide && (
           <React.Fragment>
             <FmCard />
-            <RadarCard />
-            <HeartbeatPlaceholder />
+            <NewAlbumCard />
+            <TopArtistCard />
           </React.Fragment>
         )}
       </div>

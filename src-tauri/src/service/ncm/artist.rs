@@ -1,9 +1,9 @@
-//! 歌手域：详情（含热门歌曲） / 专辑分页。
+//! 歌手域：详情（含热门歌曲） / 专辑分页 / 热门歌手。
 
 use ncm_api_rs::Query;
 
 use super::{call, NcmService};
-use crate::model::entity::{ArtistAlbumPage, ArtistDetail};
+use crate::model::entity::{Artist, ArtistAlbumPage, ArtistDetail};
 use crate::model::error::Result;
 use crate::model::{mapper, response};
 use crate::netease::client::QueryExt;
@@ -33,5 +33,20 @@ impl NcmService {
         )
         .await?;
         Ok(mapper::map_artist_albums(dto))
+    }
+
+    /// 热门歌手（`/api/artist/top`，公开接口，不要求登录）。
+    pub async fn top_artists(
+        state: &NcmState,
+        limit: Option<i64>,
+        offset: Option<i64>,
+    ) -> Result<Vec<Artist>> {
+        let dto: response::TopArtistsResponseDto = call!(
+            state,
+            Query::new().o("limit", limit).o("offset", offset),
+            top_artists
+        )
+        .await?;
+        Ok(mapper::map_top_artists(dto))
     }
 }

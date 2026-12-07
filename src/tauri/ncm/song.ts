@@ -3,6 +3,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  Album,
   AlbumDetail,
   HotSearchItem,
   KeywordSuggest,
@@ -69,6 +70,14 @@ export const searchSuggestKeyword = (
 
 export const albumDetail = (id: number): Promise<AlbumDetail> =>
   invoke<AlbumDetail>('ncm_album', { id });
+
+/** 新碟上架（公开接口）。`area` = ALL / ZH / EA / KR / JP。 */
+export const albumNew = (
+  limit = 10,
+  offset = 0,
+  area = 'ALL',
+): Promise<Album[]> =>
+  invoke<Album[]>('ncm_album_new', { limit, offset, area });
 
 export const searchHot = (): Promise<HotSearchItem[]> =>
   invoke<HotSearchItem[]>('ncm_search_hot');

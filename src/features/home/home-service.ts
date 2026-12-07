@@ -19,11 +19,12 @@ export const getTopPlaylists = async (cat = '全部', limit = 20) => {
   return res.playlists;
 };
 
-export const getDragonBall = () => {
-  return ncm.dragonBall();
+/** 新碟上架（公开接口）：取一张最新的就够了，清单留给以后的新碟页。 */
+export const getNewAlbums = (limit = 10) => {
+  return ncm.albumNew(limit);
 };
 
-export const getPlaylistDetail = (id: number | null) => {
-  if (id === null) return null;
-  return ncm.playlistDetail(id);
+/** 热门歌手（公开接口）。 */
+export const getTopArtists = (limit = 10) => {
+  return ncm.topArtists(limit);
 };
