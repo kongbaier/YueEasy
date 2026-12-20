@@ -2,6 +2,14 @@ use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
 
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 pub fn setup(handle: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let icon_bytes = include_bytes!("../../icons/32x32.png");
     let icon_img = image::load_from_memory(icon_bytes)
@@ -18,6 +26,8 @@ pub fn setup(handle: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>
     TrayIconBuilder::new()
         .icon(tray_icon)
         .menu(&tray_menu)
+        // 默认左键也会弹菜单并吞掉 Click 事件，关掉后：左键显示窗口、右键呼出菜单
+        .show_menu_on_left_click(false)
         .tooltip("乐易")
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
@@ -26,21 +36,12 @@ pub fn setup(handle: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>
                 ..
             } = event
             {
-                let h = tray.app_handle();
-                if let Some(window) = h.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.as_ref().show();
-                    let _ = window.set_focus();
-                }
+                show_main_window(tray.app_handle());
             }
         })
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show" => {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.as_ref().show();
-                    let _ = window.set_focus();
-                }
+                show_main_window(app);
             }
             "quit" => {
                 app.exit(0);
