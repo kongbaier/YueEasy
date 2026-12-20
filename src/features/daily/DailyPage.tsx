@@ -55,7 +55,7 @@ export default function DailyRecommend() {
         </Button>
       </div>
 
-      <ScrollArea className="mt-3 flex-1 px-6" ref={scrollRef}>
+      <ScrollArea className="mt-3 flex-1 px-6" pageScroll ref={scrollRef}>
         <div className="space-y-0.5" data-focus-zone>
           {songs.map((track, index) => (
             <TrackRow

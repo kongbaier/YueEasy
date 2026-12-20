@@ -127,7 +127,12 @@ export function SearchResultsDisplay() {
   const results = data ?? null;
 
   return (
-    <ScrollArea className="flex-1 px-6 pb-6" data-focus-zone ref={scrollRef}>
+    <ScrollArea
+      className="flex-1 px-6 pb-6"
+      data-focus-zone
+      pageScroll
+      ref={scrollRef}
+    >
       <SearchResults
         error={error instanceof Error ? error.message : ''}
         hasSearched={hasSearched}

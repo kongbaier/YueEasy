@@ -77,6 +77,9 @@ export default function Settings() {
   const [closeBehavior, setCloseBehavior] =
     useAppearanceSetting('closeBehavior');
   const closeToTray = closeBehavior === 'hide';
+  const [playerBarPosition, setPlayerBarPosition] =
+    usePlayerSetting('playerBarPosition');
+  const floatingPlayerBar = playerBarPosition === 'main';
   const [savePlaybackHistory, setSavePlaybackHistory] = usePlayerSetting(
     'savePlaybackHistory',
   );
@@ -247,6 +250,7 @@ export default function Settings() {
 
       <ScrollArea
         className="flex-1 w-full mx-auto px-6 pb-3 animate-content-enter"
+        pageScroll
         ref={scrollRef}
       >
         <div className="space-y-5 sm:space-y-6">
@@ -304,6 +308,17 @@ export default function Settings() {
                 <Switch
                   checked={closeToTray}
                   onCheckedChange={handleCloseToTrayChange}
+                />
+              </Row>
+              <Row
+                description="开启后播放栏以悬浮胶囊形式置于主区域底部；关闭则横跨全局底部"
+                label="播放栏浮动"
+              >
+                <Switch
+                  checked={floatingPlayerBar}
+                  onCheckedChange={(checked) =>
+                    setPlayerBarPosition(checked ? 'main' : 'global')
+                  }
                 />
               </Row>
               <Row description="界面显示语言" label="语言">

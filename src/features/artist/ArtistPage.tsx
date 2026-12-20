@@ -23,7 +23,7 @@ type TabKey = 'songs' | 'albums';
 /* ------------------------------------------------------------------ */
 
 const ArtistSkeleton = () => (
-  <ScrollArea className="h-full py-8 pl-8 pr-4">
+  <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll>
     <div className="space-y-8">
       <div className="flex gap-8 items-center">
         <Skeleton className="size-48 shrink-0 rounded-full" shimmer />
@@ -99,7 +99,7 @@ export default function ArtistPage() {
   ];
 
   return (
-    <ScrollArea className="h-full py-8 pl-8 pr-4" ref={scrollRef}>
+    <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll ref={scrollRef}>
       <div className="space-y-8">
         {/* ═══ Header ═══ */}
         <header className="flex gap-8 items-center" data-focus-zone>

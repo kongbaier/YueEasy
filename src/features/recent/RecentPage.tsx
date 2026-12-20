@@ -47,7 +47,7 @@ export default function RecentPlays() {
   }
 
   return (
-    <ScrollArea className="h-full p-6" ref={scrollRef}>
+    <ScrollArea className="h-full p-6" pageScroll ref={scrollRef}>
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 gap-2">
           <Clock className="h-8 w-8 text-muted-foreground" />

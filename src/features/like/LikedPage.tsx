@@ -15,7 +15,7 @@ import { useAuthViewModel } from '@/features/auth/hooks/useAuthViewModel';
 import { useLikedSongsViewModel } from './hooks/useLikedSongsViewModel';
 
 const LikedSkeleton = () => (
-  <ScrollArea className="h-full py-8 pl-8 pr-4">
+  <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll>
     <div className="space-y-8">
       <PlaylistInfoSkeleton />
       <div className="space-y-4">
@@ -60,7 +60,7 @@ export default function LikedPage() {
   if (isPending || !playlist) return <LikedSkeleton />;
 
   return (
-    <ScrollArea className="h-full py-8 pl-8 pr-4" ref={scrollRef}>
+    <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll ref={scrollRef}>
       <div className="space-y-8">
         {/* ═══ Header ═══ */}
         <PlaylistInfo onPlayAll={handlePlayAll} playlist={playlist} />

@@ -24,6 +24,7 @@ import { usePlayerPage } from '@/features/player/hooks/usePlayerPage';
 import { useQueueDrawer } from '@/features/player/hooks/useQueuePanel';
 import { preloadPanelCover } from '@/features/player/panel-cover';
 import { FmTrashButton } from './FmTrashButton';
+import { PlayerContourProgress } from './PlayerContourProgress';
 import { RepeatButton } from './RepeatButton';
 import { ShuffleButton } from './ShuffleButton';
 import { SeekBar } from './SeekBar';
@@ -33,7 +34,7 @@ import { LikeButton } from '@/features/like/components/LikeButton';
 import { LyricsToggle } from '@/features/lyrics/components/LyricsToggle';
 import { ArtistLink } from '@/features/artist/components/ArtistLink';
 
-const PlayerProgress = () => {
+const LinearPlayerProgress = () => {
   const { percentage, formatted } = useProgress();
   const { seek, duration } = usePlayer();
   const dpr = useDevicePixelRatio();
@@ -41,7 +42,7 @@ const PlayerProgress = () => {
   return (
     <SeekBar
       barClassName="w-full h-1 group-hover:h-1.5 bg-surface-hover relative select-none"
-      className="absolute w-full -top-1.5 left-0 h-3  cursor-pointer flex items-center group"
+      className="absolute w-full -top-1.5 left-0 h-3 cursor-pointer flex items-center group"
       duration={duration}
       onSeek={seek}
       percentage={percentage}
@@ -84,6 +85,10 @@ const PlayerProgress = () => {
   );
 };
 
+/** 浮层模式沿胶囊上沿轮廓画进度；全局模式保持直线进度条。 */
+const PlayerProgress = ({ floating }: { floating?: boolean }) =>
+  floating ? <PlayerContourProgress /> : <LinearPlayerProgress />;
+
 const PlayIcon = ({
   loading,
   playing,
@@ -106,7 +111,7 @@ const PlayerControls = () => {
   const { togglePlay, next, prev, playing, loading, isPlayable, canPrev } =
     usePlayer();
   return (
-    <article className="flex items-center gap-x-6">
+    <article className="flex items-center gap-x-3 @[620px]:gap-x-6">
       <section className="flex items-center gap-x-1">
         <RepeatButton />
       </section>
@@ -144,17 +149,20 @@ const PlayerControls = () => {
           <ChevronLast className="size-4.5" />
         </Button>
       </section>
-      <section className="flex items-center">
+      {/* 窄容器（侧栏展开 + 小窗口）时让出宽度给歌曲信息：容器查询以播放栏自身宽度为准 */}
+      <section className="hidden items-center @[620px]:flex">
         <VolumeControl />
       </section>
     </article>
   );
 };
 
-const PlayerInfo = () => {
+const PlayerInfo = ({ floating }: { floating?: boolean }) => {
   const { currentTrack, qualityLabel, qualityHint, qualityDowngraded } =
     usePlayer();
   const { open: openPlayerPage } = usePlayerPage();
+  // 浮层（胶囊）模式下封面用圆形，其余模式保持方角卡片
+  const coverRadius = floating ? 'rounded-full' : 'rounded-md';
 
   return (
     <div className="flex-1 min-w-0 relative flex items-center">
@@ -166,7 +174,12 @@ const PlayerInfo = () => {
             : 'opacity-0 pointer-events-none absolute inset-0',
         )}
       >
-        <div className="flex items-center justify-center size-10 shrink-0 rounded-md bg-accent/40 ring-1 ring-border/40">
+        <div
+          className={cn(
+            'flex items-center justify-center size-10 shrink-0 bg-accent/40 ring-1 ring-border/40',
+            coverRadius,
+          )}
+        >
           <Music className="size-4 text-muted-foreground/60" />
         </div>
         <div className="min-w-0">
@@ -193,12 +206,15 @@ const PlayerInfo = () => {
           data-player-cover
           className={cn(
             'size-10 shrink-0 transition-colors',
-            'transition-transform duration-100 origin-bottom-left hover:brightness-105 hover:scale-110',
+            'transition-transform duration-100 hover:brightness-105 hover:scale-110',
+            // 浮层（圆形封面）用中心缩放；全局保持左下角锚点
+            floating ? 'origin-center' : 'origin-bottom-left',
             // 封面瓦片的基色必须中性：默认 variant 是 bg-primary，而封面层（CrossfadeImage 的
             // 骨架 / 无封面兜底 div）都是半透明的 —— 主色会透上来。删掉最后一首时封面层先卸载、
             // 外层 300ms 淡出，于是变成 cover → 主色 → 半灰三段跳；直接给中性灰瓦片后是 cover → 灰。
             // 基色与左侧空态占位瓦片（bg-accent/40）一致，切换时瓦片不再变色。
             'p-0 border-none bg-accent/40 hover:bg-accent/40',
+            coverRadius,
           )}
           // 指针进来就把播放页那张大图解码好：面板的 640 与这里的 50 是两个 URL，
           // 等面板挂载再解会撞在封面飞行里（见 preloadPanelCover）
@@ -209,12 +225,17 @@ const PlayerInfo = () => {
           {currentTrack?.album.picUrl ? (
             // 50px 缩略图：要换源淡出、不要光晕，直接用 CrossfadeImage 基元
             <CrossfadeImage
-              containerClassName="size-full rounded-md"
+              containerClassName={cn('size-full', coverRadius)}
               alt={currentTrack.album.name}
               src={getNcmImageUrl(currentTrack.album.picUrl, 50)}
             />
           ) : (
-            <div className="flex items-center justify-center size-full rounded-md">
+            <div
+              className={cn(
+                'flex items-center justify-center size-full',
+                coverRadius,
+              )}
+            >
               <Music className="size-4 text-muted-foreground/60" />
             </div>
           )}
@@ -290,20 +311,29 @@ const PlayerMenu = () => {
   );
 };
 
-export const PlayerBar = ({ className }: { className?: string }) => {
+export const PlayerBar = ({
+  className,
+  floating = false,
+}: {
+  className?: string;
+  /** 浮层模式（主体展示）：叠在 main 底部并开启高斯模糊背景 */
+  floating?: boolean;
+}) => {
   usePlayerKeyboard();
   useMediaSession();
   return (
     <div
       className={cn(
-        'relative px-4 flex items-center justify-between',
+        'relative h-(--player-bar-height) @container px-4 flex items-center justify-between',
+        floating &&
+          'my-2 mx-4 rounded-full border border-border/40 bg-card/85 shadow-lg backdrop-blur-xl',
         className,
       )}
       data-focus-zone
     >
-      <PlayerProgress />
+      <PlayerProgress floating={floating} />
 
-      <PlayerInfo />
+      <PlayerInfo floating={floating} />
 
       <PlayerControls />
 

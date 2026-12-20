@@ -17,13 +17,18 @@ import { cn } from '@/shared/utils/cn';
  *   给滚动视口加反向负边距，这样滚动条贴着容器真正的边缘（写子元素上内容会压到滚动条下面）。
  *   这条依赖 `index.css` 里 `.simplebar-content` 的 `height: 100% + min-height: fit-content`：
  *   只有 `height: 100%` 时内容会溢出内容盒，`pb` 不计入 scrollHeight（底部留白消失）。
+ *
+ * `pageScroll`：标记这是「页面级」滚动根（相对于下拉等局部滚动区）。播放栏以浮层形式盖在
+ * 主区域底部时，布局层会按 `[data-page-scroll]` 给内容追加底部让位（见 index.css）。
  */
 export const ScrollArea = ({
   className,
+  pageScroll,
   ...props
-}: ComponentProps<typeof SimpleBar>) => (
+}: ComponentProps<typeof SimpleBar> & { pageScroll?: boolean }) => (
   <SimpleBar
     className={cn('min-h-0', className)}
+    data-page-scroll={pageScroll ? '' : undefined}
     // SimpleBar 默认给滚动内容层挂 `tabIndex=0` + `role="region"`，等于把「整个滚动区」
     // 变成一个可聚焦的巨型控件：Tab 会停在那一块上，而不是停第一个真实条目。
     // 键盘滚动不需要它——焦点导航会调 `scrollIntoView`，边缘方向键也会命中最近的滚动祖先。

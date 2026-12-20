@@ -11,7 +11,7 @@ import type { TabKey } from './components/TabBar';
 import { TabBar } from './components/TabBar';
 
 const PlaylistSkeleton = () => (
-  <ScrollArea className="h-full py-8 pl-8 pr-4">
+  <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll>
     <div className="space-y-8">
       <PlaylistInfoSkeleton />
       <div className="space-y-4">
@@ -46,7 +46,7 @@ export default function PlaylistPage() {
   if (!playlist) return;
 
   return (
-    <ScrollArea className="h-full py-8 pl-8 pr-4" ref={scrollRef}>
+    <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll ref={scrollRef}>
       <div className="space-y-8">
         {/* ═══ Header ═══ */}
         <PlaylistInfo onPlayAll={handlePlayAll} playlist={playlist} />

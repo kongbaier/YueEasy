@@ -118,6 +118,15 @@
   .simplebar-content > [data-viewport-type='element'] {
     position: relative !important;
   }
+
+  /* 播放栏浮层模式：播放栏以高斯模糊浮层盖在主区域底部（`data-player-bar='overlay'`，见 AppLayout）。
+     给「页面级」滚动区（`pageScroll` 标记的 ScrollArea）的内容层追加底部让位，滚到底时最后一项
+     不会被浮层盖住。SimpleBar 会把 padding 从根元素搬到内容层的 inline style，所以只能在这里用
+     !important 覆盖 padding-bottom；这样切设置也即时生效，不依赖 SimpleBar 重新计算 padding。 */
+  main[data-player-bar='overlay'] [data-page-scroll] .simplebar-content {
+    /* 浮层高 + 底部外边距 0.5rem + 留白 1rem */
+    padding-bottom: calc(var(--player-bar-height) + 1.5rem) !important;
+  }
 }
 
 @keyframes banner-drift {

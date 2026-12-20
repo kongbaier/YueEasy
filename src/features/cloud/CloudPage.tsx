@@ -93,7 +93,7 @@ export default function CloudPage() {
         </Button>
       </div>
 
-      <ScrollArea className="mt-3 flex-1 px-6" ref={scrollRef}>
+      <ScrollArea className="mt-3 flex-1 px-6" pageScroll ref={scrollRef}>
         {count === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-2">
             <Cloud className="size-8 text-muted-foreground/40" />

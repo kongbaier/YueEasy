@@ -30,7 +30,7 @@ const PlaylistCardSkeleton = () => (
 );
 
 const UserSkeleton = () => (
-  <ScrollArea className="h-full py-8 pl-8 pr-4">
+  <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll>
     <div className="space-y-8">
       <div className="flex gap-8 items-center">
         <Skeleton className="size-40 shrink-0 rounded-full" shimmer />
@@ -138,7 +138,7 @@ export function UserProfile({ uid, title }: UserProfileProps) {
   ].filter((s) => s.value != null);
 
   return (
-    <ScrollArea className="h-full py-8 pl-8 pr-4" ref={scrollRef}>
+    <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll ref={scrollRef}>
       <div className="space-y-8">
         {/* ═══ Header ═══ */}
         <header className="flex gap-8 items-center" data-focus-zone>

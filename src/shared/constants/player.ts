@@ -25,6 +25,7 @@ export const DEFAULTS_PLAYER: PlayerSettings = {
     sideLineOpacity: 0.55,
     showTranslation: true,
   },
+  playerBarPosition: 'global',
 };
 
 /** 音频缓存上限候选值（MB）：`0` = 关闭。 */

@@ -25,7 +25,7 @@ const formatDate = (ts: number) => {
 /* ------------------------------------------------------------------ */
 
 const AlbumSkeleton = () => (
-  <ScrollArea className="h-full py-8 pl-8 pr-4">
+  <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll>
     <div className="space-y-8">
       <div className="flex gap-8 items-center">
         <Skeleton className="h-56 w-56 shrink-0 rounded-2xl" shimmer />
@@ -80,7 +80,7 @@ export default function Album() {
   if (album.company) metaParts.push(album.company);
 
   return (
-    <ScrollArea className="h-full py-8 pl-8 pr-4" ref={scrollRef}>
+    <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll ref={scrollRef}>
       <div className="space-y-8">
         {/* ═══ Header ═══ */}
         <div className="flex gap-8 items-center" data-focus-zone>

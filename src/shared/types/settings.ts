@@ -40,6 +40,9 @@ export interface DesktopLyricsSettings {
   showTranslation: boolean;
 }
 
+/** 播放栏位置：`global` 横跨侧栏与主区域；`main` 只占右侧主区域（侧栏通到底）。 */
+export type PlayerBarPosition = 'global' | 'main';
+
 /** 播放器偏好设置（player namespace）。 */
 export interface PlayerSettings {
   volume: number;
@@ -59,4 +62,6 @@ export interface PlayerSettings {
   audioQuality: AudioQuality;
   /** 桌面歌词（窗口开关 / 锁定 / 排版偏好）。 */
   desktopLyrics: DesktopLyricsSettings;
+  /** 播放栏位置（全局 / 主区域）。 */
+  playerBarPosition: PlayerBarPosition;
 }

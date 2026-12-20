@@ -10,6 +10,7 @@ import PlayerPanel from '@/features/player/PlayerPanel';
 import { SidebarProvider } from '@/shared/ui/sidebar';
 import { useFocusNavigation } from '@/shared/hooks/useFocusNavigation';
 import { usePrefersReducedMotion } from '@/shared/hooks/usePrefersReducedMotion';
+import { usePlayerSetting } from '@/shared/hooks/useSetting';
 import { AppHeader } from './AppHeader';
 import { AppSidebar } from './AppSidebar';
 import { PageTitleProvider } from './PageTitleContext';
@@ -20,6 +21,11 @@ import { QueuePanel } from '@/features/player/components/QueueDrawer';
 export function AppLayout() {
   // 全应用只装一次：Tab 走区域、方向键走区域内条目（见 shared/lib/focus）
   useFocusNavigation();
+
+  // 播放栏位置：`global` 跨侧栏 + 主区域（占底行）；`main` 以高斯模糊浮层叠在 main 底部（侧栏通到底）。
+  // 只切外层 grid-template-areas / 对齐，同一棵树、不 remount PlayerBar（键盘 / 媒体会话 hook 不重注册）
+  const [playerBarPosition] = usePlayerSetting('playerBarPosition');
+  const playerBarOverlay = playerBarPosition === 'main';
 
   const { pathname } = useLocation();
   const onPlayerPage = pathname === PLAYER_PAGE_PATH;
@@ -99,7 +105,14 @@ export function AppLayout() {
               时长与面板共用 `PLAYER_FLIP_MS`（唯一来源，见 features/player/constants）。 */}
           <div
             className={cn(
-              'relative flex flex-1 flex-col overflow-hidden',
+              'relative grid flex-1 overflow-hidden',
+              'grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]',
+              // 两块区域模板：侧栏始终在左列；
+              // · global：播放栏占满底行（独立一行，不盖内容）；
+              // · main：main 与播放栏同占右列全高，播放栏 self-end 叠在 main 底部当浮层
+              playerBarOverlay
+                ? '[grid-template-areas:"sidebar_main"_"sidebar_main"]'
+                : '[grid-template-areas:"sidebar_main"_"bar_bar"]',
               'transition-[opacity,visibility]',
               appBoardDimmed && 'invisible opacity-0',
             )}
@@ -107,17 +120,23 @@ export function AppLayout() {
               transitionDuration: reduceMotion ? '0ms' : `${PLAYER_FLIP_MS}ms`,
             }}
           >
-            <div className="relative flex flex-1 overflow-hidden">
+            {/* 侧栏靠外层 div 占 grid-area，内层 Sidebar 仍是 flex item（撑满高度） */}
+            <div className="flex min-h-0 min-w-0 [grid-area:sidebar]">
               <AppSidebar />
+            </div>
 
-              <main className="relative flex flex-1 flex-col bg-background min-w-0">
-                <AppHeader />
-                <div className="flex-1 min-h-0 min-w-0">
-                  {/* RouteViewTransition 必须排在 outlet 前面：`data-vt` 要在 outlet
+            <main
+              className="relative flex min-h-0 min-w-0 flex-col bg-background [grid-area:main]"
+              // 浮层模式下给页面级滚动区（ScrollArea 的 pageScroll 标记）留底部让位（规则在 index.css）
+              data-player-bar={playerBarOverlay ? 'overlay' : undefined}
+            >
+              <AppHeader />
+              <div className="flex-1 min-h-0 min-w-0">
+                {/* RouteViewTransition 必须排在 outlet 前面：`data-vt` 要在 outlet
                     发起转场之前写好（它自己不发转场，只做标记与开发期断言） */}
-                  <RouteViewTransition />
+                <RouteViewTransition />
 
-                  {/* 一级页（含「我的喜欢」）都留在 KeepAlive 缓存里：切回来保留滚动位置与展开态。
+                {/* 一级页（含「我的喜欢」）都留在 KeepAlive 缓存里：切回来保留滚动位置与展开态。
                     纯守卫 / 重定向页（登录守卫、一次性跳转、splash）必须用 exclude 排除。
 
                     上限给到 8：首页 / 搜索等一级页之外，二级页（歌单、专辑、歌手、用户）
@@ -128,12 +147,18 @@ export function AppLayout() {
 
                     viewTransition：切页走浏览器的双快照转场（而不是瞬时换 DOM）。
                     它与「transition」属性（延迟卸载）是两套机制，不要同时开。 */}
-                  <KeepAliveRouteOutlet max={8} viewTransition />
-                </div>
-              </main>
-            </div>
+                <KeepAliveRouteOutlet max={8} viewTransition />
+              </div>
+            </main>
 
-            <PlayerBar className="h-18" />
+            <PlayerBar
+              className={
+                playerBarOverlay
+                  ? 'z-10 self-end [grid-area:main]'
+                  : '[grid-area:bar]'
+              }
+              floating={playerBarOverlay}
+            />
           </div>
 
           {/* ═══ 板子 B：播放页（挂在布局层，不参与 outlet 换页）═══

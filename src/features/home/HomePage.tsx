@@ -10,7 +10,7 @@ export default function HomePage() {
   const scrollRef = useScrollMemory();
 
   return (
-    <ScrollArea className="h-full px-6 py-3" ref={scrollRef}>
+    <ScrollArea className="h-full px-6 py-3" pageScroll ref={scrollRef}>
       <div className="space-y-8">
         <Banner />
 

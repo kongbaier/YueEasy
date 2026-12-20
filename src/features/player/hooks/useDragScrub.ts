@@ -3,6 +3,11 @@ import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 
 interface UseDragScrubOptions {
   axis?: 'x' | 'y';
+  /**
+   * 覆盖 x 轴的比例换算（默认按 rect 宽度线性）。用于非直线轨道（如胶囊轮廓）：
+   * 传入 `(clientX, rect) => ratio(0..1)`，返回值会被夹到 [0,1]。
+   */
+  ratioFromX?: (clientX: number, rect: DOMRect) => number;
   /** 拖动中实时回调（ratio 0..1） */
   onScrub?: (ratio: number) => void;
   /** 释放时回调（用最终 ratio） */
@@ -25,6 +30,9 @@ export function useDragScrub(
       return (
         Math.max(0, Math.min(rect.bottom - clientY, rect.height)) / rect.height
       );
+    }
+    if (options.ratioFromX) {
+      return Math.max(0, Math.min(1, options.ratioFromX(clientX, rect)));
     }
     return Math.max(0, Math.min(clientX - rect.left, rect.width)) / rect.width;
   };
