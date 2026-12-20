@@ -24,6 +24,7 @@ import {
 } from '@/shared/constants/player';
 import type { AudioQuality, Theme } from '@/shared/types/settings';
 import { Button } from '@/shared/ui/button';
+import { RadioGroup } from '@/shared/ui/radio-group';
 import { Select } from '@/shared/ui/select';
 import { Switch } from '@/shared/ui/switch';
 import { DecodedImage } from '@/shared/ui/image';
@@ -144,30 +145,16 @@ export default function Settings() {
           <SectionTitle icon={Palette}>外观</SectionTitle>
           <div className="divide-y divide-border/10">
             <Row label="主题">
-              <Select.Root
+              <RadioGroup.Root
                 onValueChange={(v) => setTheme(v as Theme)}
                 value={theme}
               >
-                <Select.Trigger className="w-28">
-                  <Select.Value>{labels[theme as Theme]}</Select.Value>
-                </Select.Trigger>
-                <Select.Portal>
-                  <Select.Positioner>
-                    <Select.Popup>
-                      <Select.List>
-                        {Object.entries(labels).map(([value, label]) => (
-                          <Select.Item key={value} value={value}>
-                            <Select.ItemText>{label}</Select.ItemText>
-                            <Select.ItemIndicator>
-                              <Check className="size-4" />
-                            </Select.ItemIndicator>
-                          </Select.Item>
-                        ))}
-                      </Select.List>
-                    </Select.Popup>
-                  </Select.Positioner>
-                </Select.Portal>
-              </Select.Root>
+                {Object.entries(labels).map(([value, label]) => (
+                  <RadioGroup.Item key={value} value={value}>
+                    {label}
+                  </RadioGroup.Item>
+                ))}
+              </RadioGroup.Root>
             </Row>
             <Row description="Windows 窗口材质效果" label="窗口效果">
               <Select.Root
