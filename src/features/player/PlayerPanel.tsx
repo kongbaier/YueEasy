@@ -8,10 +8,10 @@ import { Cover } from '@/shared/ui/image';
 import type { Track } from '@/shared/types/player';
 import { cn } from '@/shared/utils/cn';
 import { getNcmImageUrl } from '@/shared/utils/image';
-import { Lyrics } from '@/features/lyrics/components/Lyrics';
 import { PANEL_COVER_SIZE } from './constants';
 import { PlayerPageComments } from './components/PlayerPageComments';
 import { PlayerPageControls } from './components/PlayerPageControls';
+import { PlayerPageLyrics } from './components/PlayerPageLyrics';
 import { PlayerPageProgress } from './components/PlayerPageProgress';
 import { PlayerPageQueue } from './components/PlayerPageQueue';
 import { PlayerPageVolume } from './components/PlayerPageVolume';
@@ -23,7 +23,7 @@ import { ArtistLink } from '@/features/artist/components/ArtistLink';
 const tabs = [
   { key: 'queue', label: '队列', component: PlayerPageQueue },
   { key: 'comments', label: '评论', component: PlayerPageComments },
-  { key: 'lyrics', label: '歌词', component: Lyrics },
+  { key: 'lyrics', label: '歌词', component: PlayerPageLyrics },
 ] as const;
 
 export type TabKeys = (typeof tabs)[number]['key'];

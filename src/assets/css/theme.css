@@ -49,6 +49,8 @@
   --radius-overlay: 0.5rem;
   /* 播放栏高度（global 流式 / main 浮层共用；页面底部让位也按它算） */
   --player-bar-height: 4.5rem;
+  /* SimpleBar 覆盖式滚动条的轨道宽度；列表内容避让同一宽度的安全通道 */
+  --scrollbar-track-width: 12px;
 
   --sidebar: transparent;
   --sidebar-foreground: #171717;

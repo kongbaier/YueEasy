@@ -20,6 +20,9 @@ interface VirtuosoScrollerProps extends HTMLAttributes<HTMLDivElement> {
  *   照搬会重新露出原生滚动条；这里只取尺寸，交给 SimpleBar 根节点。
  * - Virtuoso 的视口是绝对定位，`index.css` 里已把它改回流内布局，否则 SimpleBar
  *   统计不到内容高度、会锁死滚动（详见 index.css 注释）。
+ * - SimpleBar 的根 padding 会搬成内容层 padding、视口则用负 margin 贴住外边缘，所以
+ *   `pe-(--scrollbar-track-width)` 只缩虚拟列表的内容宽度，恰好把右侧轨道宽度留成安全通道；
+ *   行背景与操作区不会伸到浮动滑块下面。
  */
 export const VirtuosoScroller = forwardRef<
   HTMLDivElement,
@@ -32,7 +35,7 @@ export const VirtuosoScroller = forwardRef<
 
   return (
     <SimpleBar
-      className="h-full w-full"
+      className="h-full w-full pe-(--scrollbar-track-width)"
       scrollableNodeProps={{ ...props, ref: scrollableRef }}
       style={{ height: style?.height, width: style?.width }}
       // SimpleBar 默认把滚动内容层放进 tab 序列（tabIndex=0）：那会让「整块列表」

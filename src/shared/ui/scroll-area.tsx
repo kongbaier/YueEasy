@@ -17,6 +17,8 @@ import { cn } from '@/shared/utils/cn';
  *   给滚动视口加反向负边距，这样滚动条贴着容器真正的边缘（写子元素上内容会压到滚动条下面）。
  *   这条依赖 `index.css` 里 `.simplebar-content` 的 `height: 100% + min-height: fit-content`：
  *   只有 `height: 100%` 时内容会溢出内容盒，`pb` 不计入 scrollHeight（底部留白消失）。
+ * - 需要保证整行背景 / 操作区不被浮动滑块压住时，在 ScrollArea 上加
+ *   `pe-(--scrollbar-track-width)`：轨道仍覆盖在外面、不占视口宽度，但内容会避开同宽的安全通道。
  *
  * `pageScroll`：标记这是「页面级」滚动根（相对于下拉等局部滚动区）。播放栏以浮层形式盖在
  * 主区域底部时，布局层会按 `[data-page-scroll]` 给内容追加底部让位（见 index.css）。

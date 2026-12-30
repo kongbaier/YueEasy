@@ -80,12 +80,12 @@
 
   /* 1. 轨道：热区保持宽一点，默认透明 */
   .simplebar-track.simplebar-vertical {
-    width: 12px !important;
+    width: var(--scrollbar-track-width) !important;
     background-color: transparent;
   }
 
   .simplebar-scrollbar {
-    width: 12px;
+    width: var(--scrollbar-track-width);
     position: relative;
   }
 
