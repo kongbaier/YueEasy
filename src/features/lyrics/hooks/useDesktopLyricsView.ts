@@ -13,6 +13,11 @@ import {
   onDesktopLyricsState,
 } from '@/tauri/desktopLyrics';
 import { computeActiveLine } from '../core/active-line';
+import {
+  createPlaybackClock,
+  playbackPositionAt,
+  syncPlaybackClock,
+} from '../core/playback-clock';
 import { computeScrollTargetLine } from '../core/scroll-target';
 
 const EMPTY_SNAPSHOT: DesktopLyricsSnapshot = {
@@ -22,14 +27,6 @@ const EMPTY_SNAPSHOT: DesktopLyricsSnapshot = {
   lines: [],
   translations: [],
 };
-
-/** 进度锚点：收到播放进度的那一刻记下「本地时钟 + 该时刻的进度」，之后本地插值。 */
-interface Anchor {
-  positionMs: number;
-  playing: boolean;
-  /** 收到事件时的 `performance.now()`（同文档单调时钟；跨窗口不必可比，只需本地差分） */
-  at: number;
-}
 
 /**
  * 桌面歌词窗口的 ViewModel。
@@ -46,24 +43,35 @@ export function useDesktopLyricsView() {
   );
   /** 锁定态下 Rust 观测到的「悬停够久」揭示态（此时窗口才可点）。 */
   const [revealed, setRevealed] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [hasTrack, setHasTrack] = useState(false);
+  const [transport, setTransport] = useState({
+    playing: false,
+    hasTrack: false,
+  });
   const [positionMs, setPositionMs] = useState(0);
-  const anchorRef = useRef<Anchor>({ positionMs: 0, playing: false, at: 0 });
+  const clockRef = useRef(createPlaybackClock());
 
   useEffect(() => {
     let disposed = false;
     const unlisteners: Array<() => void> = [];
 
     const applyPlayback = (payload: DesktopLyricsPlayback) => {
-      anchorRef.current = {
-        positionMs: payload.positionMs,
-        playing: payload.playing,
-        at: performance.now(),
-      };
-      setPositionMs(payload.positionMs);
-      setPlaying(payload.playing);
-      setHasTrack(payload.hasTrack);
+      const receivedAt = performance.now();
+      const clock = syncPlaybackClock(
+        clockRef.current,
+        payload,
+        receivedAt,
+        Date.now(),
+      );
+      clockRef.current = clock;
+
+      // 写入的是校正后的本地预测值，不是迟到的 payload：4Hz 到达也不会造成回跳。
+      setPositionMs(playbackPositionAt(clock, receivedAt));
+      setTransport((current) =>
+        current.playing === payload.playing &&
+        current.hasTrack === payload.hasTrack
+          ? current
+          : { playing: payload.playing, hasTrack: payload.hasTrack },
+      );
     };
 
     const bind = async () => {
@@ -94,18 +102,17 @@ export function useDesktopLyricsView() {
 
   // 播放中才需要每帧插值；暂停时进度是静止的，rAF 直接停掉
   useEffect(() => {
-    if (!playing) return;
+    if (!transport.playing) return;
 
     let rafId = 0;
     const tick = () => {
-      const anchor = anchorRef.current;
-      setPositionMs(anchor.positionMs + (performance.now() - anchor.at));
+      setPositionMs(playbackPositionAt(clockRef.current, performance.now()));
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
 
     return () => cancelAnimationFrame(rafId);
-  }, [playing]);
+  }, [transport.playing]);
 
   const lines = snapshot.lines;
   const translations = snapshot.translations;
@@ -135,8 +142,8 @@ export function useDesktopLyricsView() {
     hasTranslation,
     displayLine,
     positionMs,
-    playing,
-    hasTrack,
+    playing: transport.playing,
+    hasTrack: transport.hasTrack,
     settings,
     locked: settings.locked,
     revealed,

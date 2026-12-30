@@ -1,4 +1,5 @@
 import { clamp01 } from '@/shared/utils/number';
+import { CURRENT_LINE_PADDING_PX } from '../constants';
 import { useOverflowDistance } from '../hooks/useOverflowDistance';
 
 interface DesktopLyricsScrollingLineProps {
@@ -21,7 +22,7 @@ interface DesktopLyricsScrollingLineProps {
  *
  * 装得下（溢出距离 0）就完全静态：不挂 transform、不写 will-change 之外的东西。
  *
- * 纵向 `py-1` 是给文字的 drop-shadow 留的余量（`overflow-hidden` 会把投影一起裁掉），
+ * 纵向留白是给文字的 drop-shadow 留的余量（`overflow-hidden` 会把投影一起裁掉），
  * 行高由内层的 `lineHeight` 决定，所以这一行仍然只有一行高。
  */
 export const DesktopLyricsScrollingLine = ({
@@ -29,11 +30,16 @@ export const DesktopLyricsScrollingLine = ({
   progress,
   children,
 }: DesktopLyricsScrollingLineProps) => {
-  const { viewportRef, contentRef, overflowPx } = useOverflowDistance(measureKey);
+  const { viewportRef, contentRef, overflowPx } =
+    useOverflowDistance(measureKey);
   const offset = overflowPx * clamp01(progress);
 
   return (
-    <div className="w-full overflow-hidden py-1" ref={viewportRef}>
+    <div
+      className="w-full overflow-hidden"
+      ref={viewportRef}
+      style={{ paddingBlock: CURRENT_LINE_PADDING_PX / 2 }}
+    >
       {/* 文字按内容宽排（不被视口挤成换行），装得下时 `mx-auto` 居中；
           装不下时从左边缘开始，随进度整体左移 */}
       <div

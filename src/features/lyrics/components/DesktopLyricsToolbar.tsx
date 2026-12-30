@@ -1,4 +1,12 @@
-import { Lock, Pause, Play, SkipBack, SkipForward, SlidersHorizontal, X } from 'lucide-react';
+import {
+  Lock,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { cn } from '@/shared/utils/cn';
 
@@ -41,17 +49,21 @@ export const DesktopLyricsToolbar = ({
   onClose,
 }: DesktopLyricsToolbarProps) => {
   if (locked) {
-    // 锁定态只浮一个图标（可操作态不展示任何背景）
+    // 锁定态没有整窗暗底，用轻量的亮色与投影保证可辨识，不额外加底或外框。
+    // 尺寸严格沿用 icon-lg（36px）：改大 1px 都会改变工具栏高度，窗口居中后歌词会跟着偏移。
     return (
       <div className="pointer-events-auto flex items-center">
         <Button
           aria-label="解锁桌面歌词"
-          className="size-10 text-white/80 hover:bg-white/15 hover:text-white"
+          className="text-white/90 hover:bg-white/10 hover:text-white"
           onClick={onLock}
           size="icon-lg"
           variant="ghost"
         >
-          <Lock className="size-5" />
+          <Lock
+            className="size-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+            strokeWidth={2.2}
+          />
         </Button>
       </div>
     );

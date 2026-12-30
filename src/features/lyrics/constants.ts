@@ -4,7 +4,12 @@
 export const DESKTOP_LYRICS_FONT_SIZES = [28, 36, 44, 52] as const;
 
 /** 字号选项的展示文案（与上面的候选顺序一一对应）。 */
-export const DESKTOP_LYRICS_FONT_SIZE_LABELS = ['小', '中', '大', '特大'] as const;
+export const DESKTOP_LYRICS_FONT_SIZE_LABELS = [
+  '小',
+  '中',
+  '大',
+  '特大',
+] as const;
 
 /** 上下一句的不透明度候选；`0` = 不显示上下一句。 */
 export const DESKTOP_LYRICS_SIDE_OPACITIES = [0, 0.35, 0.55, 0.75] as const;
@@ -28,6 +33,12 @@ export const TRANSLATION_SCALE = 0.42;
  * 窗口高度是按自然行高叠出来的，所以三处必须一致 —— 改这里就能整体变松 / 变紧。
  */
 export const LYRIC_LINE_HEIGHT = 1.35;
+
+/** 歌词各行之间的间隔（px）；窗口的稳定高度也复用这个值。 */
+export const LYRIC_ROW_GAP_PX = 6;
+
+/** 当前句视口上下留白合计（px），避免 overflow-hidden 裁掉文字投影。 */
+export const CURRENT_LINE_PADDING_PX = 8;
 
 // 歌词区域宽度上限 = 窗口宽度，定在 `tauri.conf.json`（`width` = `maxWidth`），
 // 不在 JS 再抄一份：Web 只负责「按现有宽度排版 + 量高度」。

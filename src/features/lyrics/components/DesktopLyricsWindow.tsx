@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAccentColor } from '@/shared/hooks/useAccentColor';
 import { useWindowDrag } from '@/shared/hooks/useWindowDrag';
 import type { DesktopLyricsLayoutPatch } from '@/shared/types/desktopLyrics';
+import type { DesktopLyricsSettings } from '@/shared/types/settings';
 import { cn } from '@/shared/utils/cn';
 import { clamp01 } from '@/shared/utils/number';
 import { emitDesktopLyricsRequest } from '@/tauri/desktopLyrics';
 import {
+  CURRENT_LINE_PADDING_PX,
   CHROME_HIDE_DELAY_MS,
   CHROME_SHOW_DELAY_MS,
   LEAVE_MOVE_WINDOW_MS,
   LYRIC_LINE_HEIGHT,
+  LYRIC_ROW_GAP_PX,
   LYRICS_COLOR,
   SIDE_LINE_SCALE,
   TRANSLATION_SCALE,
@@ -26,9 +29,41 @@ import '@/assets/css/index.css';
 /** 整窗拖拽热区（属性名与 useWindowDrag 的入参对应） */
 const DRAG_ATTR = 'desktop-lyrics-drag';
 
-/** 空行占位符：空 `<p>` 没有行盒（高度 0），开头没上一句 / 结尾没下一句时槽位就会塔陷，
- *  窗口高度随之变矮 —— 填个不断行空格，行高与真实文本完全一致。 */
-const EMPTY_LINE_PLACEHOLDER = '\u00A0';
+function visibleText(text: string | undefined): string | undefined {
+  return text?.trim() ? text : undefined;
+}
+
+/**
+ * 歌词区按设置预留的最大高度。
+ *
+ * 某一句没有译文时不占中间槽位，下一句直接跟上来；窗口本身仍保持整首歌恒定高度，
+ * 所以既不会在句中留下空行，也不会随句子收缩 / 抖动。
+ */
+function reservedLyricsHeight(
+  settings: Pick<
+    DesktopLyricsSettings,
+    'fontSize' | 'sideLineOpacity' | 'showTranslation'
+  >,
+  hasTranslation: boolean,
+): number {
+  const rows: number[] = [];
+  const sideHeight =
+    Math.round(settings.fontSize * SIDE_LINE_SCALE) * LYRIC_LINE_HEIGHT;
+
+  if (settings.sideLineOpacity > 0) rows.push(sideHeight);
+  rows.push(settings.fontSize * LYRIC_LINE_HEIGHT + CURRENT_LINE_PADDING_PX);
+  if (settings.showTranslation && hasTranslation) {
+    rows.push(
+      Math.round(settings.fontSize * TRANSLATION_SCALE) * LYRIC_LINE_HEIGHT,
+    );
+  }
+  if (settings.sideLineOpacity > 0) rows.push(sideHeight);
+
+  return (
+    rows.reduce((sum, height) => sum + height, 0) +
+    Math.max(0, rows.length - 1) * LYRIC_ROW_GAP_PX
+  );
+}
 
 /**
  * 桌面歌词窗口的根组件（独立 WebView 窗口，不是路由页）。
@@ -62,21 +97,47 @@ export const DesktopLyricsWindow = () => {
 
   const currentLine = lines[displayLine];
   const translation = translations[displayLine];
+  const previousText =
+    settings.sideLineOpacity > 0
+      ? visibleText(lines[displayLine - 1]?.text)
+      : undefined;
+  const translationText = settings.showTranslation
+    ? visibleText(translation)
+    : undefined;
+  const nextText =
+    settings.sideLineOpacity > 0
+      ? visibleText(lines[displayLine + 1]?.text)
+      : undefined;
+  const sideHeight =
+    Math.round(settings.fontSize * SIDE_LINE_SCALE) * LYRIC_LINE_HEIGHT;
   const currentPosition = displayLine === -1 ? null : positionMs;
   // 这一句唱到哪（0..1）：既用来驱动横向滚动位置，也是「逐字 / 普通歌词」共用的进度
   const currentProgress =
     currentPosition === null || !currentLine || currentLine.durationMs <= 0
       ? 0
-      : clamp01((currentPosition - currentLine.startMs) / currentLine.durationMs);
+      : clamp01(
+          (currentPosition - currentLine.startMs) / currentLine.durationMs,
+        );
 
-  // 窗口高度跟着内容走（宽度由 tauri.conf.json 定死，见 useDesktopLyricsAutoHeight）
-  const contentRef = useRef<HTMLDivElement | null>(null);
-  const chromeRef = useRef<HTMLDivElement | null>(null);
-  useDesktopLyricsAutoHeight({ contentRef, chromeRef });
+  // 整个根节点是自然高度；一个 ResizeObserver 就够，不再分别测量功能栏与歌词块。
+  const layoutRef = useRef<HTMLDivElement | null>(null);
+  useDesktopLyricsAutoHeight({ layoutRef });
+  const lyricsMinHeight = currentLine
+    ? reservedLyricsHeight(
+        {
+          fontSize: settings.fontSize,
+          sideLineOpacity: settings.sideLineOpacity,
+          showTranslation: settings.showTranslation,
+        },
+        hasTranslation,
+      )
+    : undefined;
 
   // 每一行都是**一行**（nowrap，不换行）：默认是「上一句 / 当前句 / 下一句」三行，
-  // 整首有翻译时再多一行（没翻译的曲目不占位，不让一行空占位凭空多出来）：
-  //   - 空行用 nbsp 占位，缺上一句 / 下一句时不塔陷 → 高度不随播放跳；
+  // 有译文时才画译文行；空文本 / 缺失的译文不渲染：
+  //   - 上下句缺失时留透明结构空间，当前句始终停在同一高度；
+  //   - 译文缺失时不占中间槽位，下一句直接上移；
+  //   - 歌词区整体预留最大高度，窗口不随句子伸缩；
   //   - 当前句不换行 → 装不下就交给 `DesktopLyricsScrollingLine` 在视口内横向滚动
   //     （不换行、不截断），上下一句 / 翻译超出则省略号。
   const sideStyle = {
@@ -89,13 +150,14 @@ export const DesktopLyricsWindow = () => {
 
   return (
     <div
+      ref={layoutRef}
       // 根节点**不**承担全窗背景 / 颜色过渡 / 圆角裁剪：
       // 透明窗口里，`background-color` 动画会让 Chromium 在过渡前后提升 / 降级合成层，
       // 表现为「整页忽然变淡」。底色因此是下面那层纯黑 + opacity（纯合成器操作）。
       className={cn(
         // `items-center`：让两个子块都保持**内容宽**（stretch 会把它们拉成窗口宽，
         // 而窗口宽又由内容宽决定 —— 宽度就再也缩不回来了）
-        'relative flex h-screen w-screen flex-col items-center overflow-hidden ',
+        'relative flex w-screen flex-col items-center overflow-hidden',
         chrome.dimmed ? 'bg-black/45' : 'bg-transparent',
       )}
       {...{ [`data-${DRAG_ATTR}`]: '' }}
@@ -113,7 +175,6 @@ export const DesktopLyricsWindow = () => {
             ? 'opacity-100'
             : 'pointer-events-none opacity-0',
         )}
-        ref={chromeRef}
       >
         <DesktopLyricsToolbar
           hasTrack={hasTrack}
@@ -149,21 +210,26 @@ export const DesktopLyricsWindow = () => {
       {/* 整窗不挂 filter：drop-shadow 会多出一块全屏渲染面。投影挂在各自的文字上
           （逐字歌词的渐变字用 drop-shadow，见 DesktopLyricText；其余用 text-shadow）。
           宽度就用窗口宽度（**按窗口宽度排版**，上限在 tauri.conf.json），
-          这里只负责把行叠出来、让窗口高度贴合它。 */}
-      <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center px-8 py-2">
+          这里按稳定的纵向槽位把歌词叠出来。 */}
+      <div className="w-full px-8 py-2">
         <div
-          className="flex w-full flex-col items-center gap-1.5 text-center"
-          ref={contentRef}
+          className="flex w-full flex-col items-center text-center"
+          style={{
+            gap: LYRIC_ROW_GAP_PX,
+            minHeight: lyricsMinHeight,
+          }}
         >
           {hasLyrics && currentLine ? (
             <>
-              {settings.sideLineOpacity > 0 && (
+              {settings.sideLineOpacity > 0 && previousText !== undefined ? (
                 <p className="max-w-full truncate" style={sideStyle}>
-                  {lines[displayLine - 1]?.text || EMPTY_LINE_PLACEHOLDER}
+                  {previousText}
                 </p>
-              )}
+              ) : settings.sideLineOpacity > 0 ? (
+                <div aria-hidden style={{ height: sideHeight }} />
+              ) : null}
               <DesktopLyricsScrollingLine
-                measureKey={`${currentLine.startMs}-${currentLine.text.length}-${settings.fontSize}`}
+                measureKey={`${currentLine.startMs}:${currentLine.text}:${settings.fontSize}`}
                 progress={currentProgress}
               >
                 <DesktopLyricText
@@ -177,7 +243,7 @@ export const DesktopLyricsWindow = () => {
                   }}
                 />
               </DesktopLyricsScrollingLine>
-              {settings.showTranslation && hasTranslation && (
+              {translationText !== undefined && (
                 <p
                   className="max-w-full truncate text-white/60"
                   style={{
@@ -186,14 +252,16 @@ export const DesktopLyricsWindow = () => {
                     textShadow: LYRICS_COLOR.textShadow,
                   }}
                 >
-                  {translation || EMPTY_LINE_PLACEHOLDER}
+                  {translationText}
                 </p>
               )}
-              {settings.sideLineOpacity > 0 && (
+              {settings.sideLineOpacity > 0 && nextText !== undefined ? (
                 <p className="max-w-full truncate" style={sideStyle}>
-                  {lines[displayLine + 1]?.text || EMPTY_LINE_PLACEHOLDER}
+                  {nextText}
                 </p>
-              )}
+              ) : settings.sideLineOpacity > 0 ? (
+                <div aria-hidden style={{ height: sideHeight }} />
+              ) : null}
             </>
           ) : (
             <p
@@ -205,6 +273,15 @@ export const DesktopLyricsWindow = () => {
           )}
         </div>
       </div>
+
+      {/* 顶部功能栏即使透明也始终占位；底部放同高的透明留白，歌词块才真正落在窗口
+          垂直中心。设置面板展开时例外：它是临时操作态，不再叠这块留白，避免把面板本身
+          顶出窗口的最大高度。 */}
+      {!chrome.settingsOpen && (
+        <div aria-hidden className="py-1.5">
+          <div className="size-9" />
+        </div>
+      )}
     </div>
   );
 };
@@ -261,9 +338,6 @@ function useSessionChrome({
   /** 最后一次**真实** mousemove 的时间戳（伪 leave 不带移动，用它区分真假离开） */
   const lastMoveAt = useRef(0);
 
-  /** 开发期自检计数：真离开 / 被忽略的伪 leave */
-  const [leaveStats, setLeaveStats] = useState({ real: 0, ignored: 0 });
-
   const handleMouseMove = useCallback(() => {
     lastMoveAt.current = performance.now();
     requestChrome();
@@ -274,12 +348,8 @@ function useSessionChrome({
     // 指针静止时收到 leave，只可能是歌词换行 / 字级 span 重建把光标下的元素移除后
     // Chromium 补发的伪事件 —— 忽略，否则底色和功能栏会莫名淡出。
     const sinceMove = performance.now() - lastMoveAt.current;
-    if (sinceMove > LEAVE_MOVE_WINDOW_MS) {
-      setLeaveStats((s) => ({ ...s, ignored: s.ignored + 1 }));
-      return;
-    }
+    if (sinceMove > LEAVE_MOVE_WINDOW_MS) return;
 
-    setLeaveStats((s) => ({ ...s, real: s.real + 1 }));
     clearTimer(showTimer);
     clearTimer(hideTimer);
     hideTimer.current = window.setTimeout(() => {
@@ -322,7 +392,5 @@ function useSessionChrome({
     handleMouseEnter: requestChrome,
     handleMouseMove,
     handleMouseLeave,
-    /** 开发期自检数据（`import.meta.env.DEV` 时才渲染） */
-    debug: { armed, locked, revealed, ...leaveStats },
   };
 }

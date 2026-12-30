@@ -76,10 +76,12 @@ function pushPlayback(): void {
   const { currentTime, duration, playing, currentTrack } =
     usePlayerStore.getState();
   void emitDesktopLyricsPlayback({
+    trackId: currentTrack?.track_id ?? null,
     positionMs: Math.round(currentTime * 1000),
     durationMs: Math.round(duration * 1000),
     playing,
     hasTrack: currentTrack !== null,
+    sentAtMs: Date.now(),
   });
 }
 

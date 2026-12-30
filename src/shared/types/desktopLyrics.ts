@@ -37,11 +37,15 @@ export interface DesktopLyricsSnapshot {
  * 桌面歌词窗口据此本地插值到 60fps —— 60fps 不走 IPC。
  */
 export interface DesktopLyricsPlayback {
+  /** 锚点所属曲目：切歌后即使仍处于播放态，也据此重新建立本地时钟。 */
+  trackId: number | null;
   positionMs: number;
   durationMs: number;
   playing: boolean;
   /** 是否有曲目可播（无曲目时工具栏的播放控制置灰） */
   hasTrack: boolean;
+  /** 主窗口发出锚点时的系统时间；副窗口据此补上事件传递耗时。 */
+  sentAtMs: number;
 }
 
 /** 主窗口 → 桌面歌词窗口：锁定状态 + 排版设置（settings 的唯一真相在主窗口）。 */
