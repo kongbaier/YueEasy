@@ -93,6 +93,29 @@ export function contourXFromRatio(
 }
 
 /**
+ * 可见月牙带的中轴线。交互热区以透明、恒定宽度的描边沿它绘制，所以厚度沿弧线保持
+ * 一致；圆角半径仍由 `contourRadius(width, height)` 统一计算，不能另写一套圆角。
+ */
+export function contourCenterlinePath(
+  width: number,
+  height: number,
+  bandThickness: number,
+): string {
+  if (width <= 0 || height <= 0 || bandThickness <= 0) return '';
+  const r = contourRadius(width, height);
+  const rr = round2(r);
+  const shift = round2(bandThickness / 2);
+  const y = round2(height / 2 - shift);
+  const top = round2(-shift);
+  return [
+    `M 0 ${y}`,
+    `A ${rr} ${rr} 0 0 1 ${rr} ${top}`,
+    `L ${round2(width - r)} ${top}`,
+    `A ${rr} ${rr} 0 0 1 ${round2(width)} ${y}`,
+  ].join(' ');
+}
+
+/**
  * 「错位月牙带」的闭合路径：胶囊上半轮廓整体上移 `thickness` 后的轮廓（上边界）+ 原上半轮廓
  * （下边界，反向走）+ 两端收口，围成进度条的可见形状。
  *

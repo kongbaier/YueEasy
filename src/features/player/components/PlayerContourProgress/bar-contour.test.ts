@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   contourBandPath,
+  contourCenterlinePath,
   contourLength,
   contourLengthAtX,
   contourRadius,
@@ -91,6 +92,18 @@ describe('contour', () => {
     // 厚度变化即整体上移量变化
     expect(contourBandPath(W, H, 6)).toContain('L 964 -6');
     expect(contourBandPath(W, H, 0)).toBe('');
+  });
+
+  it('热区中轴复用月牙厚度、胶囊宽度和圆角半径', () => {
+    const path = contourCenterlinePath(W, H, 2);
+    // 2px 月牙的中轴整体上移 1px；直线段和两侧仍使用整只胶囊的 W / R。
+    expect(path).toBe(
+      'M 0 35 A 36 36 0 0 1 36 -1 L 964 -1 A 36 36 0 0 1 1000 35',
+    );
+    expect(contourCenterlinePath(40, H, 2)).toBe(
+      'M 0 35 A 20 20 0 0 1 20 -1 L 20 -1 A 20 20 0 0 1 40 35',
+    );
+    expect(contourCenterlinePath(0, H, 2)).toBe('');
   });
 
   it('极窄胶囊（W < H）也能给出合法路径与比例', () => {

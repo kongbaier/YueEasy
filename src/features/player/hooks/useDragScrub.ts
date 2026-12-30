@@ -15,8 +15,8 @@ interface UseDragScrubOptions {
 }
 
 /** 把「按下 → 捕获 → move 换算比例 → up 释放」的指针拖拽样板收口到一处。 */
-export function useDragScrub(
-  barRef: RefObject<HTMLDivElement | null>,
+export function useDragScrub<T extends Element>(
+  barRef: RefObject<T | null>,
   options: UseDragScrubOptions,
 ) {
   const { axis = 'x' } = options;
@@ -37,20 +37,22 @@ export function useDragScrub(
     return Math.max(0, Math.min(clientX - rect.left, rect.width)) / rect.width;
   };
 
-  const onPointerDown = (e: ReactPointerEvent) => {
+  const onPointerDown = (e: ReactPointerEvent<T>) => {
     const bar = barRef.current;
     if (!bar) return;
     const ratio = getRatio(e.clientX, e.clientY);
     ratioRef.current = ratio;
     options.onScrub?.(ratio);
 
-    const handleMove = (ev: PointerEvent) => {
+    const handleMove = (ev: Event) => {
+      if (!(ev instanceof PointerEvent)) return;
       const r = getRatio(ev.clientX, ev.clientY);
       ratioRef.current = r;
       options.onScrub?.(r);
     };
 
-    const handleUp = (ev: PointerEvent) => {
+    const handleUp = (ev: Event) => {
+      if (!(ev instanceof PointerEvent)) return;
       options.onCommit?.(ratioRef.current);
       bar.releasePointerCapture(ev.pointerId);
       bar.removeEventListener('pointermove', handleMove);
