@@ -12,7 +12,7 @@ import { getNewAlbums } from '../home-service';
 export function useNewAlbumsCardViewModel() {
   const navigate = useNavigate();
 
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['home:newAlbums'],
     queryFn: () => getNewAlbums(),
     // 新碟按天更新，半小时内不重取
@@ -29,7 +29,7 @@ export function useNewAlbumsCardViewModel() {
 
   return {
     album,
-    isPending,
+    isLoading,
     isError,
     refetch,
     goAlbum,

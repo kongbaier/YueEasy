@@ -24,7 +24,7 @@ export function useRecentPlaysViewModel(userId: number | null) {
   const play = playerService.play;
   const queryClient = useQueryClient();
 
-  const { data, isPending } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['recentSongs', userId],
     queryFn: () => getRecentSongs(userId as number),
     enabled: userId != null,
@@ -50,5 +50,8 @@ export function useRecentPlaysViewModel(userId: number | null) {
     [play],
   );
 
-  return useMemo(() => ({ items, isPending, handlePlay }), [items, isPending, handlePlay]);
+  return useMemo(
+    () => ({ items, isLoading, handlePlay }),
+    [items, isLoading, handlePlay],
+  );
 }

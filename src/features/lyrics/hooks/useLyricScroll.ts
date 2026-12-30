@@ -19,7 +19,7 @@ const USER_IDLE_MS = 3000;
  *   - 播放：目标行变化时居中 —— 只在非用户操作时生效。
  *
  * 入参是「目标行」而不是「播放行」：播放行 → 目标行的映射（跳空行、前奏落到第一句）
- * 属于歌词域知识，由 scroll-target.ts 负责；本 hook 只管把给定行号居中。
+ * 属于歌词域知识，由 core/scroll-target.ts 负责；本 hook 只管把给定行号居中。
  */
 export function useLyricScroll(
   targetLineIndex: number,

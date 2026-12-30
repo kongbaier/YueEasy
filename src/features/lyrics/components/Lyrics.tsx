@@ -11,7 +11,7 @@ export const Lyrics = ({ className }: { className?: string }) => {
   const {
     trackId,
     seek,
-    isPending,
+    isLoading,
     lines,
     activeLine,
     scrollTargetLine,
@@ -46,7 +46,7 @@ export const Lyrics = ({ className }: { className?: string }) => {
     handleContentMoved();
   }, [translateY, handleContentMoved]);
 
-  if (isPending) {
+  if (isLoading) {
     return (
       <div className={cn('h-full flex flex-col', className)}>
         <div className="flex-1 flex flex-col items-center justify-center gap-2 text-muted-foreground">

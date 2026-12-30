@@ -11,6 +11,12 @@ export interface LyricLine {
   words?: WordTiming[];
 }
 
+export interface LyricsResult {
+  lyric: LyricLine[];
+  tlyric: LyricLine[];
+  yrc: LyricLine[];
+}
+
 const TIMESTAMP_RE = /\[(\d{1,3}):(\d{2})(?:[.:](\d{2,3}))?\]/g;
 
 function isMetadataTag(text: string): boolean {

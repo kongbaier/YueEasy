@@ -36,12 +36,12 @@ export default function PlaylistPage() {
 
   if (!resolvedId) throw new Error('无效的歌单 ID');
 
-  const { playlist, handlePlay, handlePlayAll, isPending } =
+  const { playlist, handlePlay, handlePlayAll, isLoading } =
     usePlaylistViewModel(resolvedId);
 
   usePageTitle(playlist?.name);
 
-  if (isPending) return <PlaylistSkeleton />;
+  if (isLoading) return <PlaylistSkeleton />;
 
   if (!playlist) return;
 

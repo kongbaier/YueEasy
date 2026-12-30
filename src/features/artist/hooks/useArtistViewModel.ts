@@ -14,7 +14,7 @@ export function useArtistViewModel(id: number) {
   const play = playerService.play;
   const replaceAndPlay = playerService.replaceAndPlay;
 
-  const { data, isPending } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['artist', id],
     queryFn: () => getArtistDetail(id),
     throwOnError: true,
@@ -50,8 +50,8 @@ export function useArtistViewModel(id: number) {
       moreSongs: data?.more ?? false,
       handlePlay,
       handlePlayAll,
-      isPending,
+      isLoading,
     }),
-    [artist, hotSongs, data?.more, handlePlay, handlePlayAll, isPending],
+    [artist, hotSongs, data?.more, handlePlay, handlePlayAll, isLoading],
   );
 }

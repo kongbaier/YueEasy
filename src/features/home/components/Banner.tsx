@@ -60,7 +60,7 @@ const BannerCarousel = () => {
   // 首页（且单块失败会直接炸掉整棵树），这里自己拿 loading/error 做区块级降级。
   const {
     data: banners,
-    isPending,
+    isLoading,
     isError,
     refetch,
   } = useQuery({
@@ -69,7 +69,7 @@ const BannerCarousel = () => {
   });
 
   // 请求期骨架与 FmCard / RadarCard 同形：一整块 shimmer，切到内容时布局不跳
-  if (isPending) {
+  if (isLoading) {
     return <Skeleton className="absolute inset-0 rounded-xl" shimmer />;
   }
 
@@ -446,10 +446,10 @@ const InfoCard = ({
 
 // 新碟上架：公开接口（未登录也有内容），只展示最新一张，点击进专辑页
 const NewAlbumCard = () => {
-  const { album, isPending, isError, refetch, goAlbum } =
+  const { album, isLoading, isError, refetch, goAlbum } =
     useNewAlbumsCardViewModel();
 
-  if (isPending) return <CardSkeleton />;
+  if (isLoading) return <CardSkeleton />;
 
   // 失败给一个就地重试的落点；空数据只展示角标与渐变底，不留假点击面
   const onActivate = album ? goAlbum : isError ? refetch : undefined;
@@ -472,10 +472,10 @@ const NewAlbumCard = () => {
 
 // 热门歌手：公开接口；副标题用实体里现成的专辑数 / 单曲数，点击进歌手页
 const TopArtistCard = () => {
-  const { artist, subtitle, isPending, isError, refetch, goArtist } =
+  const { artist, subtitle, isLoading, isError, refetch, goArtist } =
     useTopArtistsCardViewModel();
 
-  if (isPending) return <CardSkeleton />;
+  if (isLoading) return <CardSkeleton />;
 
   const onActivate = artist ? goArtist : isError ? refetch : undefined;
 

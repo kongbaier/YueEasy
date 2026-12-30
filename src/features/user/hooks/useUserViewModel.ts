@@ -37,7 +37,7 @@ export function useUserViewModel(uid: number) {
     detail: detail.data,
     created,
     favorited,
-    isPending: detail.isPending,
-    playlistsPending: playlists.isPending,
+    isLoading: detail.isLoading,
+    playlistsLoading: playlists.isLoading,
   };
 }

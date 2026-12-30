@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { fetchLyrics } from '../lyrics-service';
-import { computeScrollTargetLine } from '../scroll-target';
+import { computeScrollTargetLine } from '../core/scroll-target';
 import { usePlayerStore } from '@/features/player/stores/playerStore';
 import { playerService } from '@/features/player/services/PlayerService';
 import { useLyrics } from './useLyrics';
@@ -11,7 +11,7 @@ export function useLyricViewModel() {
   const trackId = usePlayerStore((s) => s.currentTrack?.track_id);
   const seek = playerService.seek;
 
-  const { data, isPending } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['lyrics', trackId],
     queryFn: trackId ? () => fetchLyrics(trackId) : skipToken,
     staleTime: Infinity,
@@ -28,7 +28,7 @@ export function useLyricViewModel() {
   return {
     trackId,
     seek,
-    isPending,
+    isLoading,
     lines,
     activeLine,
     scrollTargetLine,

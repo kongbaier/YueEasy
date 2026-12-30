@@ -25,7 +25,7 @@ export function useCloudViewModel(
   const play = playerService.play;
   const replaceAndPlay = playerService.replaceAndPlay;
 
-  const { data, isPending, isPlaceholderData } = useQuery({
+  const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['cloudFiles', userId, limit],
     queryFn: () => getCloudFiles(limit, 0),
     enabled: userId != null,
@@ -75,7 +75,7 @@ export function useCloudViewModel(
       maxBytes: data?.maxBytes,
       /** 是否还有下一批（已取到的数量少于总数） */
       more: (data?.count ?? 0) > files.length,
-      isLoading: userId != null && isPending,
+      isLoading,
       isLoadingMore: isPlaceholderData,
       handlePlay,
       handlePlayAll,
@@ -86,8 +86,7 @@ export function useCloudViewModel(
       data?.count,
       data?.usedBytes,
       data?.maxBytes,
-      userId,
-      isPending,
+      isLoading,
       isPlaceholderData,
       handlePlay,
       handlePlayAll,

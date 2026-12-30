@@ -1,4 +1,4 @@
-// scroll-target 单元测试（纯逻辑，无 DOM 依赖）。
+// scroll-target 单元测试（歌词 core，纯逻辑，无 DOM 依赖）。
 // 覆盖「播放行 → 视口目标行」的换算：跳空行、前奏落到第一句。
 
 import { describe, expect, it } from 'vitest';

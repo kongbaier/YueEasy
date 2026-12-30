@@ -1,4 +1,4 @@
-import { COVER_ANCHOR_ATTR, PANEL_COVER_SIZE } from './constants';
+import { COVER_ANCHOR_ATTR, PANEL_COVER_SIZE } from '../constants';
 import { decodeImage, getNcmImageUrl } from '@/shared/utils/image';
 
 /**

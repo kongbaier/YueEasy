@@ -9,7 +9,7 @@ import {
   PLAYER_FLIP_EASE,
   PLAYER_FLIP_MS,
 } from '@/features/player/constants';
-import { measureCoverAnchor } from '@/features/player/panel-cover';
+import { measureCoverAnchor } from '@/features/player/lib/panel-cover';
 import { usePrefersReducedMotion } from '@/shared/hooks/usePrefersReducedMotion';
 import { decodeImage, getNcmImageUrl } from '@/shared/utils/image';
 

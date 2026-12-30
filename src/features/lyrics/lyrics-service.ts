@@ -1,12 +1,6 @@
-import type { LyricLine } from '@/features/lyrics/parser';
-import { parseLrc, parseYrc } from '@/features/lyrics/parser';
+import type { LyricsResult } from './core/parser';
+import { parseLrc, parseYrc } from './core/parser';
 import { ncm } from '@/tauri/ncm';
-
-export interface LyricsResult {
-  lyric: LyricLine[];
-  tlyric: LyricLine[];
-  yrc: LyricLine[];
-}
 
 export async function fetchLyrics(trackId: number): Promise<LyricsResult> {
   const data = await ncm.lyricNew(trackId);

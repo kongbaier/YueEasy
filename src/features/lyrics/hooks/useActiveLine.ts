@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { LyricLine } from '@/features/lyrics/parser';
+import type { LyricLine } from '@/features/lyrics/core/parser';
 import { audioCore } from '@/features/player/services/PlayerService';
 
 /**

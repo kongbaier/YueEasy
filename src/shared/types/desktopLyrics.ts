@@ -5,7 +5,7 @@
 //   Rust  → window : reveal                          （锁定态的悬停揭示，见 platform::desktop_lyrics）
 //   window → main  : request                         （开关 / 锁定 / 播放命令 / 改设置 / 补数据）
 //
-// 歌词数据与 `@/features/lyrics/parser` 的 LyricLine 结构一致，可直接透传，不做字段映射。
+// 歌词数据与 `@/features/lyrics/core/parser` 的 LyricLine 结构一致，可直接透传，不做字段映射。
 
 import type { DesktopLyricsSettings } from './settings';
 
@@ -57,7 +57,10 @@ export interface DesktopLyricsReveal {
 
 /** 窗口内设置面板可改的排版项（开关 / 锁定不在这里改）。 */
 export type DesktopLyricsLayoutPatch = Partial<
-  Pick<DesktopLyricsSettings, 'fontSize' | 'sideLineOpacity' | 'showTranslation'>
+  Pick<
+    DesktopLyricsSettings,
+    'fontSize' | 'sideLineOpacity' | 'showTranslation'
+  >
 >;
 
 /** 桌面歌词窗口 → 主窗口：命令。所有落地动作（settings / 播放器 / 窗口能力）都在主窗口完成。 */

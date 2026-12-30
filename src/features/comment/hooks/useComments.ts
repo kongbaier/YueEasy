@@ -9,7 +9,7 @@ type CommentTarget =
   | { type: 'music'; id: number | undefined };
 
 export function useComments(target: CommentTarget) {
-  const { data, isPending, isError } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey:
       target.type === 'playlist'
         ? ['playlist-comments', target.id]
@@ -21,5 +21,5 @@ export function useComments(target: CommentTarget) {
     },
   });
 
-  return { data, isPending, isError };
+  return { data, isLoading, isError };
 }

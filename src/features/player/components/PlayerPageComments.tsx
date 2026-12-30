@@ -110,7 +110,7 @@ const CommentItem = ({ comment, isHot }: CommentItemProps) => {
 
 export const PlayerPageComments = () => {
   const { currentTrack } = usePlayer();
-  const { data, isPending, isError } = useComments({
+  const { data, isLoading, isError } = useComments({
     type: 'music',
     id: currentTrack?.id,
   });
@@ -123,7 +123,7 @@ export const PlayerPageComments = () => {
   const hotCount = data?.hotComments?.length ?? 0;
 
   const renderList = () => {
-    if (isPending) return <PlayerTabState>加载中...</PlayerTabState>;
+    if (isLoading) return <PlayerTabState>加载中...</PlayerTabState>;
 
     if (allComments.length === 0) {
       return (

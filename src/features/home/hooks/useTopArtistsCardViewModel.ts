@@ -12,7 +12,7 @@ import { getTopArtists } from '../home-service';
 export function useTopArtistsCardViewModel() {
   const navigate = useNavigate();
 
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['home:topArtists'],
     queryFn: () => getTopArtists(),
     // 歌手榜按周更新
@@ -40,7 +40,7 @@ export function useTopArtistsCardViewModel() {
   return {
     artist,
     subtitle,
-    isPending,
+    isLoading,
     isError,
     refetch,
     goArtist,

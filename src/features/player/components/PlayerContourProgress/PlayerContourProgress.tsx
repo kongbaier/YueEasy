@@ -8,7 +8,7 @@ import {
   contourBandPath,
   contourRatioFromX,
   contourXFromRatio,
-} from '@/features/player/bar-contour';
+} from './bar-contour';
 import { formatDuration } from '@/shared/utils/format';
 
 /** 观察胶囊外框尺寸（路径几何依赖动态宽度；侧栏折叠 / 窗口缩放时实时更新）。 */

@@ -12,8 +12,8 @@ import {
   onDesktopLyricsSnapshot,
   onDesktopLyricsState,
 } from '@/tauri/desktopLyrics';
-import { computeActiveLine } from '../active-line';
-import { computeScrollTargetLine } from '../scroll-target';
+import { computeActiveLine } from '../core/active-line';
+import { computeScrollTargetLine } from '../core/scroll-target';
 
 const EMPTY_SNAPSHOT: DesktopLyricsSnapshot = {
   trackId: null,

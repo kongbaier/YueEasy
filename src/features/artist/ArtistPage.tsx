@@ -65,7 +65,7 @@ export default function ArtistPage() {
 
   if (!resolvedId) throw new Error('无效的歌手 ID');
 
-  const { artist, hotSongs, moreSongs, handlePlay, handlePlayAll, isPending } =
+  const { artist, hotSongs, moreSongs, handlePlay, handlePlayAll, isLoading } =
     useArtistViewModel(resolvedId);
   const {
     albums,
@@ -76,7 +76,7 @@ export default function ArtistPage() {
 
   usePageTitle(artist?.name);
 
-  if (isPending) return <ArtistSkeleton />;
+  if (isLoading) return <ArtistSkeleton />;
 
   if (!artist) return null;
 

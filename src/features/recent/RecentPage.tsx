@@ -21,7 +21,7 @@ export default function RecentPlays() {
   usePageTitle('最近播放', { root: true });
   const scrollRef = useScrollMemory();
   const { isLoggedIn, userId, openLogin } = useAuthViewModel();
-  const { items, handlePlay, isPending } = useRecentPlaysViewModel(
+  const { items, handlePlay, isLoading } = useRecentPlaysViewModel(
     isLoggedIn ? userId : null,
   );
 
@@ -38,7 +38,7 @@ export default function RecentPlays() {
     );
   }
 
-  if (isPending) {
+  if (isLoading) {
     return (
       <div className="p-6">
         <TrackRowSkeletonList />

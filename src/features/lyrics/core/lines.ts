@@ -1,5 +1,4 @@
-import type { LyricsResult } from './lyrics-service';
-import type { LyricLine } from './parser';
+import type { LyricLine, LyricsResult } from './parser';
 
 export interface ResolvedLyricLines {
   /** 主歌词（逐字优先，其次普通歌词，最后退到翻译） */

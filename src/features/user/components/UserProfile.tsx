@@ -109,7 +109,7 @@ export function UserProfile({ uid, title }: UserProfileProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('created');
   const scrollRef = useScrollMemory();
 
-  const { user, detail, created, favorited, isPending, playlistsPending } =
+  const { user, detail, created, favorited, isLoading, playlistsLoading } =
     useUserViewModel(uid);
 
   usePageTitle(
@@ -117,7 +117,7 @@ export function UserProfile({ uid, title }: UserProfileProps) {
     title != null ? { root: true } : undefined,
   );
 
-  if (isPending) return <UserSkeleton />;
+  if (isLoading) return <UserSkeleton />;
 
   if (!user) return null;
 
@@ -192,7 +192,7 @@ export function UserProfile({ uid, title }: UserProfileProps) {
         <div className="space-y-4">
           <TabBar active={activeTab} items={tabs} onChange={setActiveTab} />
 
-          {playlistsPending ? (
+          {playlistsLoading ? (
             <div className="flex flex-wrap gap-4">
               {Array.from({ length: 6 }).map((_, i) => (
                 // oxlint-disable-next-line react/no-array-index-key

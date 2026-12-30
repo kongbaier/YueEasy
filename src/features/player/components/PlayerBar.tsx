@@ -22,7 +22,7 @@ import { snapToDevicePixel } from '@/shared/utils/snap';
 import { useDevicePixelRatio } from '@/shared/hooks/useDevicePixelRatio';
 import { usePlayerPage } from '@/features/player/hooks/usePlayerPage';
 import { useQueueDrawer } from '@/features/player/hooks/useQueuePanel';
-import { preloadPanelCover } from '@/features/player/panel-cover';
+import { preloadPanelCover } from '@/features/player/lib/panel-cover';
 import { FmTrashButton } from './FmTrashButton';
 import { PlayerContourProgress } from './PlayerContourProgress';
 import { RepeatButton } from './RepeatButton';

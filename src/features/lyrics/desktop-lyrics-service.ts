@@ -33,7 +33,7 @@ import { usePlayerSettingsStore } from '@/features/player/stores/playerSettingsS
 import { usePlayerStore } from '@/features/player/stores/playerStore';
 import { playerService } from '@/features/player/services/PlayerService';
 import { fetchLyrics } from './lyrics-service';
-import { resolveLyricLines } from './lines';
+import { resolveLyricLines } from './core/lines';
 
 const EMPTY_SNAPSHOT: DesktopLyricsSnapshot = {
   trackId: null,

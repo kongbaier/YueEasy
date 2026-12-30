@@ -17,7 +17,7 @@ export function usePlaylistViewModel(id: number) {
   const play = playerService.play;
   const replaceAndPlay = playerService.replaceAndPlay;
 
-  const { data, isPending } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['playlist', id],
     queryFn: () => getPlaylistDetail(Number(id)),
     throwOnError: true,
@@ -50,6 +50,6 @@ export function usePlaylistViewModel(id: number) {
     playlist,
     handlePlay,
     handlePlayAll,
-    isPending,
+    isLoading,
   };
 }

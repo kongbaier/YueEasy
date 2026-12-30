@@ -1,8 +1,14 @@
 import { useCallback, useMemo } from 'react';
-import { useEffectOnActive, useLayoutEffectOnActive } from 'keepalive-for-react';
+import {
+  useEffectOnActive,
+  useLayoutEffectOnActive,
+} from 'keepalive-for-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLikedSongs } from '../services/LikedSongsService';
-import { likedSongsQueryKey, patchLikedSongs } from '../services/LikedSongsCache';
+import {
+  likedSongsQueryKey,
+  patchLikedSongs,
+} from '../services/LikedSongsCache';
 import { useLikeStore } from '../stores/like';
 import { playerService } from '@/features/player/services/PlayerService';
 import { toast } from '@/shared/lib/toast';
@@ -27,7 +33,7 @@ export function useLikedSongsViewModel(userId: number | null) {
   const replaceAndPlay = playerService.replaceAndPlay;
   const queryClient = useQueryClient();
 
-  const { data, isPending } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: likedSongsQueryKey(userId),
     queryFn: () => getLikedSongs(userId as number),
     enabled: userId != null,
@@ -83,7 +89,7 @@ export function useLikedSongsViewModel(userId: number | null) {
   }, [songs, replaceAndPlay]);
 
   return useMemo(
-    () => ({ playlist, songs, isPending, handlePlay, handlePlayAll }),
-    [playlist, songs, isPending, handlePlay, handlePlayAll],
+    () => ({ playlist, songs, isLoading, handlePlay, handlePlayAll }),
+    [playlist, songs, isLoading, handlePlay, handlePlayAll],
   );
 }

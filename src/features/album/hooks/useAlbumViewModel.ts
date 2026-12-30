@@ -19,7 +19,7 @@ export function useAlbumViewModel(id: number) {
   const play = playerService.play;
   const replaceAndPlay = playerService.replaceAndPlay;
 
-  const { data, isPending } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['album', id],
     queryFn: () => getAlbumDetail(id),
     throwOnError: true,
@@ -48,5 +48,5 @@ export function useAlbumViewModel(id: number) {
     }
   }, [replaceAndPlay, songs]);
 
-  return { album, tracks: songs, handlePlay, handlePlayAll, isPending };
+  return { album, tracks: songs, handlePlay, handlePlayAll, isLoading };
 }

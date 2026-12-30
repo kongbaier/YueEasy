@@ -1,7 +1,7 @@
 import { PlayCircle } from 'lucide-react';
 import { useCallback } from 'react';
 import type { FocusEvent as ReactFocusEvent } from 'react';
-import type { LyricLine as LyricLineType } from '@/features/lyrics/parser';
+import type { LyricLine as LyricLineType } from '@/features/lyrics/core/parser';
 import { cn } from '@/shared/utils/cn';
 import { useLyricsContext } from './Lyrics';
 import { Word } from './Word';

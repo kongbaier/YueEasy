@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { LyricLine } from '@/features/lyrics/parser';
-import type { LyricsResult } from '@/features/lyrics/lyrics-service';
+import type { LyricLine, LyricsResult } from '@/features/lyrics/core/parser';
 import { usePlayerStore } from '@/features/player/stores/playerStore';
-import { computeActiveLine } from '@/features/lyrics/active-line';
-import { resolveLyricLines } from '@/features/lyrics/lines';
+import { computeActiveLine } from '@/features/lyrics/core/active-line';
+import { resolveLyricLines } from '@/features/lyrics/core/lines';
 
 interface LyricsState {
   lines: LyricLine[];

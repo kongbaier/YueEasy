@@ -119,9 +119,9 @@ interface CommentPanelProps {
 }
 
 export const CommentPanel = ({ playlistId }: CommentPanelProps) => {
-  const { data, isPending } = useComments({ type: 'playlist', id: playlistId });
+  const { data, isLoading } = useComments({ type: 'playlist', id: playlistId });
 
-  if (isPending) return <CommentSkeleton />;
+  if (isLoading) return <CommentSkeleton />;
 
   const comments = data?.comments ?? [];
   const hotComments = data?.hotComments ?? [];

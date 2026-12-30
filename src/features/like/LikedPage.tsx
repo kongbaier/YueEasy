@@ -41,7 +41,7 @@ export default function LikedPage() {
   const [activeTab, setActiveTab] = useState<TabKey>('songs');
   const { isLoggedIn, userId, openLogin } = useAuthViewModel();
 
-  const { playlist, songs, isPending, handlePlay, handlePlayAll } =
+  const { playlist, songs, isLoading, handlePlay, handlePlayAll } =
     useLikedSongsViewModel(isLoggedIn ? userId : null);
 
   if (!isLoggedIn) {
@@ -57,7 +57,7 @@ export default function LikedPage() {
     );
   }
 
-  if (isPending || !playlist) return <LikedSkeleton />;
+  if (isLoading || !playlist) return <LikedSkeleton />;
 
   return (
     <ScrollArea className="h-full py-8 pl-8 pr-4" pageScroll ref={scrollRef}>

@@ -66,11 +66,11 @@ export default function Album() {
 
   if (!resolvedId) throw new Error('无效的专辑 ID');
 
-  const { album, tracks, handlePlay, handlePlayAll, isPending } =
+  const { album, tracks, handlePlay, handlePlayAll, isLoading } =
     useAlbumViewModel(resolvedId);
   usePageTitle(album?.name);
 
-  if (isPending) return <AlbumSkeleton />;
+  if (isLoading) return <AlbumSkeleton />;
 
   if (!album) return null;
 

@@ -1,3 +1,5 @@
+// PlayerContourProgress 私有轮廓算法的单元测试（纯逻辑，无 DOM 依赖）。
+
 import { describe, expect, it } from 'vitest';
 import {
   contourBandPath,
