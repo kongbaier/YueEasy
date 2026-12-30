@@ -14,14 +14,11 @@ interface PlayerTabPanelProps {
 }
 
 /**
- * 播放页右侧页签（歌词 / 评论 / 播放列表）的统一外壳：固定 header + 内容视口。
+ * 播放页列表页签（评论 / 播放列表）的统一外壳：固定 header + 内容视口。
  *
- * 这里只统一 header、右侧安全留白和内容定位上下文，**不创建滚动容器**：
- * - 普通内容通过 `PlayerTabBody` 使用 SimpleBar；
- * - 虚拟列表把 Scroller 交给 Virtuoso（其 Scroller 仍是 SimpleBar）；
- * - 歌词使用自己的 transform 位移引擎，所以不显示滚动条。
- *
- * 三种滚动模型不同，但 frame 与滚动条皮肤必须从这里和 shared/ui 统一。
+ * 这里只统一两个列表页签的 header、右侧安全留白和内容定位上下文，不创建滚动容器：
+ * 普通评论通过 `PlayerTabBody` 使用 SimpleBar；虚拟队列把 Scroller 交给 Virtuoso
+ * （其 Scroller 仍是 SimpleBar）。歌词不属于列表页签，保留自己的布局与 transform 位移引擎。
  */
 export const PlayerTabPanel = ({
   action,
