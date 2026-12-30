@@ -26,7 +26,9 @@ export const DesktopLyricsSettingsPanel = ({
   <div className="pointer-events-auto w-[330px] rounded-xl bg-black/75 p-3 ring-1 ring-white/15">
     <Row label="字号">
       <Segmented
-        onChange={(index) => onChange({ fontSize: DESKTOP_LYRICS_FONT_SIZES[index] })}
+        onChange={(index) =>
+          onChange({ fontSize: DESKTOP_LYRICS_FONT_SIZES[index] })
+        }
         options={DESKTOP_LYRICS_FONT_SIZE_LABELS.map((label) => ({ label }))}
         value={DESKTOP_LYRICS_FONT_SIZES.indexOf(
           settings.fontSize as (typeof DESKTOP_LYRICS_FONT_SIZES)[number],

@@ -45,4 +45,3 @@ export function queueItemToSong(item: QueueItem): Track {
     durationMs: Math.round(item.duration_secs * 1000),
   };
 }
-

@@ -1,4 +1,5 @@
 import { LikeButton } from '@/features/like/components/LikeButton';
+import { LyricsToggle } from '@/features/lyrics/components/LyricsToggle';
 import { Button } from '@/shared/ui/button';
 import { cn } from 'cn';
 import {
@@ -83,6 +84,12 @@ export const PlayerMenu = ({
           <ListMusic className="size-5" strokeWidth={1.5} />
         </Button>
       )}
+      <LyricsToggle
+        iconClassName="size-5"
+        inactiveClassName="text-foreground hover:bg-transparent hover:text-primary"
+        size="icon-lg"
+        strokeWidth={1.5}
+      />
       <div className="relative" ref={moreRef}>
         <Button
           onClick={() => setMoreOpen((v) => !v)}

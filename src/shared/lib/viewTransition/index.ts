@@ -15,7 +15,6 @@
  * | 场景         | 发起方                                     |
  * | ------------ | ------------------------------------------ |
  * | 路由切页     | `KeepAliveRouteOutlet` 的 `viewTransition` |
- * | 进出播放页   | 同上（`RouteViewTransition` 标 player 种类） |
  * | 主题切换     | `useThemeSync`                             |
  *
  * 转场只做一件事：**让共享元素从旧位置飞到新位置**。页面本体（root 快照）是瞬时
@@ -41,7 +40,9 @@ import { checkViewTransitionNames } from './names';
  * - `theme`：主题切换 —— 整窗双快照交叉淡出
  *
  * 播放页开合**不在**这里：它是两块 live 板子的交叉淡变（见 `features/player`），
- * 一个快照都不用 —— 快照做不到「一块板子降、另一块升」。
+ * 一个快照都不用 —— 快照做不到「一块板子降、另一块升」。因此 `/player` 的 URL
+ * 镜像导航必须在 `KeepAliveRouteOutlet` 上关闭 `viewTransition`；否则整窗快照会盖住
+ * 下面的 live 动画，还会凭空增加一次双快照合成。
  */
 export type ViewTransitionKind = 'route' | 'theme';
 

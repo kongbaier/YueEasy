@@ -32,7 +32,9 @@ describe('errorDetail（给 devtools）', () => {
       detail: 'HTTP request failed: ... | 根因：dns error: ...',
     };
     expect(errorMessage(e)).toBe('网络错误：无法连接服务器，请检查网络');
-    expect(errorDetail(e)).toBe('HTTP request failed: ... | 根因：dns error: ...');
+    expect(errorDetail(e)).toBe(
+      'HTTP request failed: ... | 根因：dns error: ...',
+    );
   });
 
   it('没有 detail 时返回 null', () => {

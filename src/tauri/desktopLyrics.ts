@@ -66,7 +66,9 @@ export function emitDesktopLyricsPlayback(
   return emitTo(DESKTOP_LYRICS_WINDOW, EVENTS.playback, playback);
 }
 
-export function emitDesktopLyricsState(state: DesktopLyricsState): Promise<void> {
+export function emitDesktopLyricsState(
+  state: DesktopLyricsState,
+): Promise<void> {
   return emitTo(DESKTOP_LYRICS_WINDOW, EVENTS.state, state);
 }
 

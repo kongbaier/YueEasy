@@ -20,18 +20,18 @@
 
 ## 1. 设计决策（先说清，再动手）
 
-| 决策点 | 结论 | 理由 |
-|---|---|---|
-| 缓存位置 | `%LOCALAPPDATA%\com.kongbai.yueeasy\cache\audio\` | 与用户要求一致；`com.kongbai.yueeasy` = 应用 identifier，与现有 `paths::data_dir()` 的命名保持一致（`%APPDATA%` 那份继续放 DB / cookie，缓存只进 Local，符合 Windows 目录语义） |
-| 目录解析 | `dirs::data_local_dir()`（已有依赖），**不**透传 `AppHandle` | 与 `storage/paths.rs::data_dir()` 同款；保持 service 层签名无 AppHandle（AGENTS §5） |
-| 文件命名 | `{trackId}-{level}.{ext}`，`level` 缺省写作 `default`，`ext` 取 URL 路径后缀（mp3/m4a/flac） | 未来上「音质设置」时不串味；同一首的不同音质不互相覆盖 |
-| 下载方 | **Rust 侧**（`reqwest`） | 前端 `fetch` CDN 受 CORS 限制；Rust 侧还能顺手做 host 白名单与大小护栏 |
-| 播放入口 | `convertFileSrc(path)` + 直接给 `<audio src>` | 需要开 `assetProtocol`（见 §2.4）；Tauri asset 协议支持 Range，seek 正常 |
-| 容量控制 | 全盘扫描 + mtime 作 LRU（命中时 touch），超限按 mtime 升序淘汰 | 不引入索引文件 / 不引 DB 表；`File::set_modified`（Rust ≥1.75）即可 touch |
-| 淘汰豁免 | mtime 在最近 120s 内的文件不删 | 正在播的那首被删会直接炸音频 |
-| 写入原子性 | 先写 `*.part` → `fs::rename` | 避免半截文件被当作命中（半截文件的 `error` 会走 §3.5 的重试路径，浪费两次播放） |
-| 关闭开关 | `audioCacheLimitMB = 0` → 不读不写（等价回到当前行为） | 出问题用户可自助止血；也是回归兜底 |
-| 失效联动 | `invalidateUrl(trackId)` 时同时删本地文件 | 本地文件损坏时只清内存缓存会无限续命坏文件 |
+| 决策点     | 结论                                                                                         | 理由                                                                                                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 缓存位置   | `%LOCALAPPDATA%\com.kongbai.yueeasy\cache\audio\`                                            | 与用户要求一致；`com.kongbai.yueeasy` = 应用 identifier，与现有 `paths::data_dir()` 的命名保持一致（`%APPDATA%` 那份继续放 DB / cookie，缓存只进 Local，符合 Windows 目录语义） |
+| 目录解析   | `dirs::data_local_dir()`（已有依赖），**不**透传 `AppHandle`                                 | 与 `storage/paths.rs::data_dir()` 同款；保持 service 层签名无 AppHandle（AGENTS §5）                                                                                            |
+| 文件命名   | `{trackId}-{level}.{ext}`，`level` 缺省写作 `default`，`ext` 取 URL 路径后缀（mp3/m4a/flac） | 未来上「音质设置」时不串味；同一首的不同音质不互相覆盖                                                                                                                          |
+| 下载方     | **Rust 侧**（`reqwest`）                                                                     | 前端 `fetch` CDN 受 CORS 限制；Rust 侧还能顺手做 host 白名单与大小护栏                                                                                                          |
+| 播放入口   | `convertFileSrc(path)` + 直接给 `<audio src>`                                                | 需要开 `assetProtocol`（见 §2.4）；Tauri asset 协议支持 Range，seek 正常                                                                                                        |
+| 容量控制   | 全盘扫描 + mtime 作 LRU（命中时 touch），超限按 mtime 升序淘汰                               | 不引入索引文件 / 不引 DB 表；`File::set_modified`（Rust ≥1.75）即可 touch                                                                                                       |
+| 淘汰豁免   | mtime 在最近 120s 内的文件不删                                                               | 正在播的那首被删会直接炸音频                                                                                                                                                    |
+| 写入原子性 | 先写 `*.part` → `fs::rename`                                                                 | 避免半截文件被当作命中（半截文件的 `error` 会走 §3.5 的重试路径，浪费两次播放）                                                                                                 |
+| 关闭开关   | `audioCacheLimitMB = 0` → 不读不写（等价回到当前行为）                                       | 出问题用户可自助止血；也是回归兜底                                                                                                                                              |
+| 失效联动   | `invalidateUrl(trackId)` 时同时删本地文件                                                    | 本地文件损坏时只清内存缓存会无限续命坏文件                                                                                                                                      |
 
 ---
 
@@ -100,14 +100,14 @@ pub async fn download_and_store(
 
 ### 2.4 `src-tauri/src/commands/audio_cache.rs`（薄壳）
 
-| 命令 | 签名 | 说明 |
-|---|---|---|
-| `audio_cache_get` | `(track_id: u64, level: Option<String>) -> Option<String>` | 返回绝对路径；未命中 `null` |
-| `audio_cache_request` | `(track_id: u64, url: String, level: Option<String>) -> ()` | **fire-and-forget**：立刻返回，`tauri::async_runtime::spawn` 后台下载；同 key 在途则跳过 |
-| `audio_cache_set_limit` | `(max_bytes: u64) -> ()` | 前端启动/改设置时下发 |
-| `audio_cache_stats` | `() -> AudioCacheStats` | 设置页展示 |
-| `audio_cache_clear` | `() -> ()` | 设置页清空 |
-| `audio_cache_remove` | `(track_id: u64) -> ()` | 音频 error 时删损坏文件 |
+| 命令                    | 签名                                                        | 说明                                                                                     |
+| ----------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `audio_cache_get`       | `(track_id: u64, level: Option<String>) -> Option<String>`  | 返回绝对路径；未命中 `null`                                                              |
+| `audio_cache_request`   | `(track_id: u64, url: String, level: Option<String>) -> ()` | **fire-and-forget**：立刻返回，`tauri::async_runtime::spawn` 后台下载；同 key 在途则跳过 |
+| `audio_cache_set_limit` | `(max_bytes: u64) -> ()`                                    | 前端启动/改设置时下发                                                                    |
+| `audio_cache_stats`     | `() -> AudioCacheStats`                                     | 设置页展示                                                                               |
+| `audio_cache_clear`     | `() -> ()`                                                  | 设置页清空                                                                               |
+| `audio_cache_remove`    | `(track_id: u64) -> ()`                                     | 音频 error 时删损坏文件                                                                  |
 
 `lib.rs`：`.manage(storage::audio_cache::AudioCache::default())`（builder 期即可，不依赖 AppHandle）+ 6 条 `generate_handler` 注册。
 `src-tauri/src/storage/mod.rs` 加 `pub mod audio_cache;`，`service/mod.rs` 加 `pub mod audio_cache;`，`commands/mod.rs` 加 `pub mod audio_cache;`。
@@ -133,7 +133,12 @@ pub async fn download_and_store(
 
 ```ts
 export const audioCacheApi = {
-  getPath, request, setLimit, stats, clear, remove,
+  getPath,
+  request,
+  setLimit,
+  stats,
+  clear,
+  remove,
 };
 ```
 
@@ -145,8 +150,8 @@ export async function localUrl(trackId: number): Promise<string | null>; // conv
 /** 起播成功后 fire-and-forget 落盘。 */
 export function requestCache(trackId: number, remoteUrl: string): void;
 /** 缓存 key 里的音质段 = 设置项 `player.audioQuality`（见 §2「文件命名」）。 */
-export function applyLimitFromSettings(): void;  // 读 playerSettingsStore → setLimit
-export function invalidate(trackId: number): void;   // 音频 error 用
+export function applyLimitFromSettings(): void; // 读 playerSettingsStore → setLimit
+export function invalidate(trackId: number): void; // 音频 error 用
 export async function getStats(): Promise<AudioCacheStats>;
 export async function clear(): Promise<void>;
 ```
@@ -184,8 +189,8 @@ async function replayCurrent(item: QueueItem): Promise<void> {
     await resolveAndPlay(item);
     return;
   }
-  playSeq += 1;                    // 使在途 resolve 失效，避免旧结果回写
-  audioCore.seek(0);               // 复用现有 IAudioCore.seek，无需扩接口
+  playSeq += 1; // 使在途 resolve 失效，避免旧结果回写
+  audioCore.seek(0); // 复用现有 IAudioCore.seek，无需扩接口
   usePlayerStore.setState({ currentTime: 0, loading: false, playing: true });
   await player.play();
   prefetchNext();
@@ -198,15 +203,15 @@ async function replayCurrent(item: QueueItem): Promise<void> {
 
 ### 3.5 设置项
 
-| 落点 | 改动 |
-|---|---|
-| `src/shared/types/settings.ts` | `PlayerSettings` 加 `audioCacheLimitMB: number` |
-| `src/shared/constants/player.ts` | `DEFAULTS_PLAYER` 加 `audioCacheLimitMB: 2048`（2GB ≈ 200 首 320k / 500 首 128k） |
-| `src/app/bootstrap.ts` | `settingsService.load()` 之后调 `AudioCacheService.applyLimitFromSettings()` |
-| `src/shared/services/SettingsService.ts` | **无需改**（`player` 整体透传，新字段自动持久化，老用户 merge 默认值） |
-| `src/features/settings/settings-actions-service.ts` | 加 `getAudioCacheStats()` / `clearAudioCache()`（转调 `AudioCacheService`，同层互调合法） |
-| `src/features/settings/hooks/useSettingsViewModel.ts` | 加 `audioCacheStats` 状态（进入设置页时拉一次）+ `handleClearAudioCache`（清完刷新） |
-| `src/features/settings/SettingsPage.tsx` | 「播放」卡加一行「音频缓存上限」（`Select`：关闭 / 512MB / 1GB / 2GB / 4GB / 8GB）；「缓存」卡拆两段：**音频缓存**（已用 `X MB / 上限 Y MB` + 清除按钮）、**数据缓存**（保留现有 plugin-cache 项）；建议加一行小字「音频缓存位于 %LOCALAPPDATA%\\com.kongbai.yueeasy\\cache」 |
+| 落点                                                  | 改动                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/shared/types/settings.ts`                        | `PlayerSettings` 加 `audioCacheLimitMB: number`                                                                                                                                                                                                                               |
+| `src/shared/constants/player.ts`                      | `DEFAULTS_PLAYER` 加 `audioCacheLimitMB: 2048`（2GB ≈ 200 首 320k / 500 首 128k）                                                                                                                                                                                             |
+| `src/app/bootstrap.ts`                                | `settingsService.load()` 之后调 `AudioCacheService.applyLimitFromSettings()`                                                                                                                                                                                                  |
+| `src/shared/services/SettingsService.ts`              | **无需改**（`player` 整体透传，新字段自动持久化，老用户 merge 默认值）                                                                                                                                                                                                        |
+| `src/features/settings/settings-actions-service.ts`   | 加 `getAudioCacheStats()` / `clearAudioCache()`（转调 `AudioCacheService`，同层互调合法）                                                                                                                                                                                     |
+| `src/features/settings/hooks/useSettingsViewModel.ts` | 加 `audioCacheStats` 状态（进入设置页时拉一次）+ `handleClearAudioCache`（清完刷新）                                                                                                                                                                                          |
+| `src/features/settings/SettingsPage.tsx`              | 「播放」卡加一行「音频缓存上限」（`Select`：关闭 / 512MB / 1GB / 2GB / 4GB / 8GB）；「缓存」卡拆两段：**音频缓存**（已用 `X MB / 上限 Y MB` + 清除按钮）、**数据缓存**（保留现有 plugin-cache 项）；建议加一行小字「音频缓存位于 %LOCALAPPDATA%\\com.kongbai.yueeasy\\cache」 |
 
 设置值语义：`0` = 关闭（不读不写、可清空）；改动后立即 `setLimit` → 缩小时 Rust 侧同步 trim。
 
@@ -215,7 +220,10 @@ async function replayCurrent(item: QueueItem): Promise<void> {
 `src/shared/types/uiModels.ts` 加：
 
 ```ts
-export interface AudioCacheStats { count: number; totalBytes: number }
+export interface AudioCacheStats {
+  count: number;
+  totalBytes: number;
+}
 ```
 
 （与 Rust `AudioCacheStats` 的 camelCase 序列化一一对应。）
@@ -224,15 +232,15 @@ export interface AudioCacheStats { count: number; totalBytes: number }
 
 ## 4. 关键失败路径（必须覆盖）
 
-| 场景 | 期望行为 |
-|---|---|
-| 本地命中但文件损坏/半截 | `audio` 报 error → 现有 `handleAudioError` → `invalidateUrl` 顺手删文件 + 重解析远端 URL（一次重试后仍失败则跳过该曲） |
-| 后台下载失败 / 超时 | 只记日志；播放在网络上照常进行；下次播放重试 |
-| 下载中用户已切歌 | 不中断（数据量不大），落盘完成即可 |
-| 超限淘汰命中正在播的那首 | 120s mtime 豁免兜住；即使被删，`<audio>` 已把数据读进缓冲，不中断当前播放 |
-| 关闭缓存（0） | `get` 直接返回 null、`store` 直接返回；已缓存文件保留，用户可手动清除 |
-| 音质切换后旧文件占坑 | 文件名含 level（且写的是**实际档位**，见 §9）；切档位 = 换 key，旧文件由 LRU 淘汰，不串音质 |
-| 磁盘满 / 无写权限 | `store` 返回 Err → 只 log；不影响播放 |
+| 场景                     | 期望行为                                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 本地命中但文件损坏/半截  | `audio` 报 error → 现有 `handleAudioError` → `invalidateUrl` 顺手删文件 + 重解析远端 URL（一次重试后仍失败则跳过该曲） |
+| 后台下载失败 / 超时      | 只记日志；播放在网络上照常进行；下次播放重试                                                                           |
+| 下载中用户已切歌         | 不中断（数据量不大），落盘完成即可                                                                                     |
+| 超限淘汰命中正在播的那首 | 120s mtime 豁免兜住；即使被删，`<audio>` 已把数据读进缓冲，不中断当前播放                                              |
+| 关闭缓存（0）            | `get` 直接返回 null、`store` 直接返回；已缓存文件保留，用户可手动清除                                                  |
+| 音质切换后旧文件占坑     | 文件名含 level（且写的是**实际档位**，见 §9）；切档位 = 换 key，旧文件由 LRU 淘汰，不串音质                            |
+| 磁盘满 / 无写权限        | `store` 返回 Err → 只 log；不影响播放                                                                                  |
 
 ---
 
@@ -282,12 +290,12 @@ rg "invoke\(" src/features --glob "*.ts" -l        # 只应出现在 services/*
 
 ## 7. 风险与回退
 
-| 风险 | 缓解 |
-|---|---|
+| 风险                                                 | 缓解                                                                                                                                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `assetProtocol` 在某些环境不可用 / 路径 scope 不匹配 | Plan B：Rust 加 `audio_cache_read_bytes` → 前端 `Blob` → `URL.createObjectURL`（内存换兼容；播放结束 `revokeObjectURL`）。做成 `AudioCacheService.localUrl` 内部实现细节，上层无感 |
-| 首次播放 2x 流量被用户投诉 | 设置页文案说明「首次播放会缓存该曲」；可选优化：`audioCacheLimitMB=0` 关闭 |
-| LRU 扫描在超大目录下慢（数万文件） | 单次扫描上限 20k 条，超出直接拒绝新增并 log；实际 2GB 上限最多几千首 |
-| Rust `reqwest` 未启 TLS feature | 依赖图里 `ncm-api-rs` 已启用（features 取并集）；若 `cargo check` 报 TLS 缺失，在 `Cargo.toml` 显式加 `features = ["rustls-tls"]` |
+| 首次播放 2x 流量被用户投诉                           | 设置页文案说明「首次播放会缓存该曲」；可选优化：`audioCacheLimitMB=0` 关闭                                                                                                         |
+| LRU 扫描在超大目录下慢（数万文件）                   | 单次扫描上限 20k 条，超出直接拒绝新增并 log；实际 2GB 上限最多几千首                                                                                                               |
+| Rust `reqwest` 未启 TLS feature                      | 依赖图里 `ncm-api-rs` 已启用（features 取并集）；若 `cargo check` 报 TLS 缺失，在 `Cargo.toml` 显式加 `features = ["rustls-tls"]`                                                  |
 
 ---
 
@@ -308,7 +316,6 @@ rg "invoke\(" src/features --glob "*.ts" -l        # 只应出现在 services/*
 6. `trim()` 顺带清理超期残留 `.part`；`store()` 换扩展名时删除同 key 的孤儿文件。
 
 待人工验证（需真实网络 / 音频）：验收清单 §6 的第 1~7 条（首次落盘、断网播放、循环无空隙、淘汰不吃正在播的那首）。
-
 
 ---
 
@@ -331,14 +338,14 @@ rg "invoke\(" src/features --glob "*.ts" -l        # 只应出现在 services/*
 
 ### 9.2 同一首的不同音质与缓存
 
-| 问题 | 结论 |
-|---|---|
-| 缓存 key 用哪个档位？ | **服务端实际给出的档位**（`{id}-{actual}.{ext}`），不是设置里请求的 |
-| 为什么不用请求档位？ | 非 VIP 请求无损拿到的 320k mp3 会被存进「无损」命名空间，账号升 VIP 后仍命中那份低档文件 —— 音质设置等于没生效，徽标也会说错 |
-| 同一首能有多份吗？ | **能**（不同 key 互不覆盖）。切档位回来不用重下；空间由统一 LRU 上限淘汰 |
-| 降级档位还落盘吗？ | 落（存进**实际**档位），所以无权限时缓存依旧可用 |
-| 切档位时当前曲怎么办？ | 原地按新档位重载（保留进度与播放/暂停态，元数据就绪后才 seek），并清空内存 URL 缓存 |
-| 升级账号后旧文件怎么办？ | 请求档位变了 → 精确命中不了旧档位文件 → 走一次网络 → 拿到更高档就另存（旧文件留给 LRU） |
+| 问题                     | 结论                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| 缓存 key 用哪个档位？    | **服务端实际给出的档位**（`{id}-{actual}.{ext}`），不是设置里请求的                                                          |
+| 为什么不用请求档位？     | 非 VIP 请求无损拿到的 320k mp3 会被存进「无损」命名空间，账号升 VIP 后仍命中那份低档文件 —— 音质设置等于没生效，徽标也会说错 |
+| 同一首能有多份吗？       | **能**（不同 key 互不覆盖）。切档位回来不用重下；空间由统一 LRU 上限淘汰                                                     |
+| 降级档位还落盘吗？       | 落（存进**实际**档位），所以无权限时缓存依旧可用                                                                             |
+| 切档位时当前曲怎么办？   | 原地按新档位重载（保留进度与播放/暂停态，元数据就绪后才 seek），并清空内存 URL 缓存                                          |
+| 升级账号后旧文件怎么办？ | 请求档位变了 → 精确命中不了旧档位文件 → 走一次网络 → 拿到更高档就另存（旧文件留给 LRU）                                      |
 
 ### 9.3 「某些歌没有对应音质」存在吗
 

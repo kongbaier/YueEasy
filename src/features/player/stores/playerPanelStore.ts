@@ -34,11 +34,20 @@ export type PlayerPanelPhase = 'closed' | 'opening' | 'open' | 'closing';
 interface PlayerPanelState {
   phase: PlayerPanelPhase;
   /**
+   * 退出命令已经受理、但窗口/导航还没准备好进入 `closing`。
+   *
+   * 全屏退出需要先恢复窗口；动画却要等视口几何稳定后才能量封面。这段准备期
+   * 没有独立视觉相位，但必须挡住重复点击产生的第二次退出命令。
+   */
+  exitPending: boolean;
+  /**
    * 退场**动画跑完、面板卸下之后**要执行的一次性收尾。
    * 用于「先退页面、再清空队列」这类动作：动画期间列表保持原样（退场看得见的是旧画面），
    * 也让封面 FLIP 还能量到仍然存在的播放栏封面。
    */
   afterExit: (() => void) | null;
+  /** opening | open → 登记一次退出；已有退出请求时返回 false。 */
+  beginExit: () => boolean;
   /** closed | closing → opening（退场中途重新打开 = 反向进场） */
   open: () => void;
   /** opening | open → closing（其它相位幂等） */
@@ -53,16 +62,33 @@ interface PlayerPanelState {
 
 export const usePlayerPanelStore = create<PlayerPanelState>()((set, get) => ({
   phase: 'closed',
+  exitPending: false,
   afterExit: null,
+
+  beginExit: () => {
+    const state = get();
+    if (
+      state.exitPending ||
+      (state.phase !== 'opening' && state.phase !== 'open')
+    ) {
+      return false;
+    }
+    set({ exitPending: true });
+    return true;
+  },
 
   open: () =>
     set((s) =>
-      s.phase === 'closed' || s.phase === 'closing' ? { phase: 'opening' } : s,
+      s.phase === 'closed' || s.phase === 'closing'
+        ? { phase: 'opening', exitPending: false }
+        : s,
     ),
 
   startClosing: () =>
     set((s) =>
-      s.phase === 'opening' || s.phase === 'open' ? { phase: 'closing' } : s,
+      s.phase === 'opening' || s.phase === 'open'
+        ? { phase: 'closing', exitPending: false }
+        : s,
     ),
 
   markOpen: () => set((s) => (s.phase === 'opening' ? { phase: 'open' } : s)),
@@ -72,7 +98,7 @@ export const usePlayerPanelStore = create<PlayerPanelState>()((set, get) => ({
     // 先落相位（面板随之卸载），再跑收尾：收尾可能改队列 / 把当前曲置空，
     // 若还在 closing 相位上，面板的安全网会再触发一次 close()
     const { afterExit } = get();
-    set({ phase: 'closed', afterExit: null });
+    set({ phase: 'closed', exitPending: false, afterExit: null });
     afterExit?.();
   },
 

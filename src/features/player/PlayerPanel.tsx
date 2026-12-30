@@ -38,10 +38,15 @@ export type TabKeys = (typeof tabs)[number]['key'];
  * 全在 `usePlayerPanelTransition` —— 组件不再持有 effect 编排，也就不会出现
  * 「effect 里顺手导航」那种依赖 React 清理语义的时序。
  */
-export default function PlayerPanel() {
+export default function PlayerPanel({
+  appBoardRef,
+}: {
+  /** 下面那块应用板；由同一转场控制器驱动透明度，组件自己不再持有 CSS transition。 */
+  appBoardRef: React.RefObject<HTMLDivElement | null>;
+}) {
   const { currentTrack, isFm } = usePlayer();
   const { close } = usePlayerPage();
-  const { panelRef, coverRef } = usePlayerPanelTransition();
+  const { panelRef, coverRef } = usePlayerPanelTransition(appBoardRef);
   const [showTab, setShowTab] = useState<TabKeys>('lyrics');
 
   /**
@@ -60,11 +65,11 @@ export default function PlayerPanel() {
   return (
     /* 板子 B：两块 live 板子里的上面那块。
        - `fixed inset-0 z-40`：盖住整窗（队列抽屉 z-50 在它之上）；
-       - 透明度由进出场动画改 —— 底下那块（应用）同时反向变化，就是页面切换；
+       - 透明度由统一的 WAAPI 控制器改，和应用板共用同一时钟与镜像曲线；
        - 半透明底色只是为了透出窗口材质，与转场机制无关：这里是 live 交叉淡变，
          不经过任何快照，面板透明与否都成立。 */
     <div
-      className="fixed inset-0 z-40 flex flex-col bg-background/85"
+      className="fixed inset-0 z-40 flex flex-col"
       data-focus-layer
       ref={panelRef}
       // 首帧就透明：动画是 live 的，等 effect 里再置 0 会先闪一帧完整面板。

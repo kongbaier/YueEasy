@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { animate } from 'motion/react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import type { RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PLAYER_PAGE_PATH, usePlayerPage } from './usePlayerPage';
 import { usePlayer } from './usePlayer';
@@ -8,112 +8,156 @@ import {
   PANEL_COVER_SIZE,
   PLAYER_FLIP_EASE,
   PLAYER_FLIP_MS,
+  PLAYER_FLIP_REVERSE_EASE,
 } from '@/features/player/constants';
 import { measureCoverAnchor } from '@/features/player/lib/panel-cover';
 import { usePrefersReducedMotion } from '@/shared/hooks/usePrefersReducedMotion';
 import { decodeImage, getNcmImageUrl } from '@/shared/utils/image';
 
-const FLIP_SECONDS = PLAYER_FLIP_MS / 1000;
+type TransitionDirection = 'opening' | 'closing';
 
-/** 元素当前的 transform（没有则 null）。飞行被打断时用它当第一帧，避免先跳回起点。 */
-const currentTransform = (el: HTMLElement | null): string | null => {
-  if (!el) return null;
-  const value = getComputedStyle(el).transform;
-  return value && value !== 'none' ? value : null;
+const IDENTITY_MATRIX = 'matrix(1, 0, 0, 1, 0, 0)';
+const ENTER_EASE = `cubic-bezier(${PLAYER_FLIP_EASE.join(', ')})`;
+const EXIT_EASE = `cubic-bezier(${PLAYER_FLIP_REVERSE_EASE.join(', ')})`;
+
+interface TransitionElements {
+  app: HTMLDivElement;
+  panel: HTMLDivElement;
+  cover: HTMLDivElement | null;
+}
+
+interface TransitionRun {
+  id: number;
+  direction: TransitionDirection;
+  elements: TransitionElements;
+  animations: Animation[];
+  /** 封面落回播放栏时的矩阵；只用于按方向提交最终内联样式。 */
+  flown: string | null;
+}
+
+const currentOpacity = (element: HTMLElement, fallback: number): number => {
+  const value = Number.parseFloat(getComputedStyle(element).opacity);
+  return Number.isFinite(value) ? value : fallback;
+};
+
+const setMotionHints = (elements: TransitionElements): void => {
+  elements.app.style.willChange = 'opacity';
+  elements.panel.style.willChange = 'opacity';
+  if (elements.cover) elements.cover.style.willChange = 'transform';
+};
+
+const clearMotionHints = (elements: TransitionElements): void => {
+  elements.app.style.willChange = '';
+  elements.panel.style.willChange = '';
+  if (elements.cover) elements.cover.style.willChange = '';
+};
+
+/** 让应用板重新可渲染、可交互，但保留当前 opacity，供退场动画从 0 起跑。 */
+const revealAppForTransition = (app: HTMLDivElement): void => {
+  app.style.visibility = 'visible';
+  app.inert = false;
+  app.removeAttribute('aria-hidden');
+};
+
+const setAppBehindPanel = (app: HTMLDivElement): void => {
+  app.style.opacity = '1';
+  revealAppForTransition(app);
+};
+
+const setAppSettledBehindPlayer = (app: HTMLDivElement): void => {
+  app.style.opacity = '0';
+  app.style.visibility = 'hidden';
+  app.inert = true;
+  app.setAttribute('aria-hidden', 'true');
 };
 
 /**
- * 封面 FLIP：让 `el` 从播放栏那一小块「假装」长到自己的位置（或反过来）。
- * 用 live 元素做 transform —— 不走快照，所以不受面板透明度 / 窗口材质的影响。
+ * 从当前真实高度缩小到播放栏锚点。
  *
- * 起点取「当前计算值」而不是固定写死：
- * - 首次进场时元素还没有 transform → 用 `flown`（从播放栏起飞）；
- * - 飞行**被打断**（进场中途退场 / 退场中途重新打开）时 → 从当前帧接着飞。
+ * 使用 DOMMatrix 而不是拼 `translate() scale()` 字符串：打断/重建时矩阵都是同一类型，
+ * 浏览器不需要在两套 transform 表示之间做离散切换。
  */
-const flyCover = (
-  el: HTMLElement | null,
+const flownTransform = (
+  cover: HTMLDivElement,
   origin: DOMRect | null,
-  direction: 'in' | 'out',
-  duration: number,
-): Promise<unknown> => {
-  if (!el || !origin) return Promise.resolve();
-  const box = el.getBoundingClientRect();
-  if (!box.width || !box.height || !origin.width || !origin.height) {
-    return Promise.resolve();
-  }
+): string | null => {
+  if (!origin || !origin.width || !origin.height) return null;
+  const box = cover.getBoundingClientRect();
+  if (!box.width || !box.height) return null;
 
   const dx = origin.left + origin.width / 2 - (box.left + box.width / 2);
   const dy = origin.top + origin.height / 2 - (box.top + box.height / 2);
   const scale = origin.width / box.width;
-  const flown = `translate(${dx}px, ${dy}px) scale(${scale})`;
-  const home = 'translate(0px, 0px) scale(1)';
+  return new DOMMatrix().translate(dx, dy).scale(scale).toString();
+};
 
-  const start = currentTransform(el) ?? (direction === 'in' ? flown : home);
-  const end = direction === 'in' ? home : flown;
-
-  return animate(
-    el,
-    { transform: [start, end] },
-    { duration, ease: PLAYER_FLIP_EASE },
-  ).finished.catch(() => {});
+const settleWebAnimation = (animation: Animation): void => {
+  try {
+    animation.commitStyles();
+  } catch {
+    // 元素在动画结束同帧被卸载时没有可提交的计算样式；终态会由下面的显式赋值补齐。
+  }
+  animation.cancel();
 };
 
 /**
- * 播放页开合的**编排**（ViewModel）—— 面板组件只拿两个 ref 去挂 DOM。
+ * 播放页开合的 ViewModel 与动画控制器。
  *
- * 相位（`playerPanelStore.phase`）是唯一输入：一条 effect 覆盖 `opening` / `closing`
- * 两个**动作相位**，跑完再把结果落回状态机（`markOpen` / `finishClosing`）。
+ * **一个时钟**：应用板透明度、面板透明度和封面矩阵由同一批 WAAPI 动画驱动，并在同一
+ * layout effect 中启动。正向使用 `PLAYER_FLIP_EASE`；已稳定打开后的反向退场使用它的
+ * 时间镜像 `PLAYER_FLIP_REVERSE_EASE`，所以退场任一时刻都是进场对应时刻的倒放。
  *
- * 中断不靠 `cancelled` 标记，而靠两件结构性的事：
- * 1. motion 新建同属性动画时会 `stop()` 掉旧的（并把当前帧提交成内联样式），所以
- *    「进场飞一半被退场接管」是自然衔接，不需要我们手动 cancel；
- * 2. 被 stop 的动画，`finished` **永不 settle** —— 所以「谁先真的跑完，谁去落状态」，
- *    旧的那批动画连 then 都进不来。StrictMode 重复执行 effect 也因此是无害的：
- *    后来那批接管、先完成、落一次状态，前一批永远沉默。
+ * **打断就是倒放**：opening 中途收到 closing（或反过来）不新建第二套动画，而是直接
+ * `reverse()` 正在播放的同一批动画。位置、速度与缓动都从当前帧连续折返，不会跳回端点。
+ *
+ * 动画结束后先 commit 再 cancel，把值写回内联样式并释放动画对象；`will-change` 只在
+ * 这 300ms 存在，稳定页面不会长期保留整窗合成层。
  */
-export function usePlayerPanelTransition() {
+export function usePlayerPanelTransition(
+  appBoardRef: RefObject<HTMLDivElement | null>,
+) {
   const panelRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
+  const runningRef = useRef<TransitionRun | null>(null);
+  const runIdRef = useRef(0);
   const phase = usePlayerPanelStore((s) => s.phase);
   const reduceMotion = usePrefersReducedMotion();
   const { close } = usePlayerPage();
   const { currentTrack, queue } = usePlayer();
 
   const navigate = useNavigate();
-  // 动画跑完时要导航，但不能把 navigate 放进 effect 依赖：它的 identity 每次导航都变，
-  // 进依赖 = 每次路由变化都重启一遍 300ms 动画
+  // navigate 的 identity 随路由变化；放进动画 effect 依赖会把同一段动画重新点一次。
   const navigateRef = useRef(navigate);
   useEffect(() => {
     navigateRef.current = navigate;
   }, [navigate]);
 
-  /** 进场开始那一刻的 URL：跑完只有「URL 原地没动」才换成 /player */
+  /** 进场开始那一刻的 URL：跑完只有「URL 原地没动」才换成 /player。 */
   const entryPathRef = useRef<string | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (phase !== 'opening' && phase !== 'closing') return;
+
+    const app = appBoardRef.current;
     const panel = panelRef.current;
-    if (!panel) return;
+    if (!app || !panel) return;
+    const elements: TransitionElements = {
+      app,
+      panel,
+      cover: coverRef.current,
+    };
 
-    const direction = phase === 'opening' ? 'in' : 'out';
+    if (phase === 'opening') entryPathRef.current = window.location.pathname;
 
-    if (direction === 'in') entryPathRef.current = window.location.pathname;
-
-    /**
-     * 跑完之后的收尾。**落状态前再读一次相位**：这批动画可能已经被后来的相位接管
-     * （那种情况下 `finished` 不会 settle，走不到这里，但 StrictMode / 降级路径仍要防）。
-     */
-    const settle = () => {
+    const settle = (direction: TransitionDirection): boolean => {
       const store = usePlayerPanelStore.getState();
-      if (direction === 'in') {
-        if (store.phase !== 'opening') return;
+
+      if (direction === 'opening') {
+        if (store.phase !== 'opening') return false;
         store.markOpen();
         /**
-         * 进场跑完才把 URL 换成 /player（那时板子 A 已经不可见，卸掉它的页面没人看得出来）。
-         * 只在一个条件下导航：**URL 从进场开始到现在没动过** —— 用户在这 300ms 里点了
-         * 面板里的歌手 / 用户链接的话，抢回 URL 会变成「刚跳走又被拽回播放页」。
-         * 用 `window.location`（router 是同步 push 的）而不是 render 期的 location，
-         * 这样在 React 提交之前就能看到用户的跳转意图。
+         * 进场跑完才把 URL 换成 /player（那时应用板已经不可见）。只在一个条件下导航：
+         * URL 从进场开始到现在没动过；否则用户刚点走的歌手/用户页会被抢回来。
          */
         if (
           entryPathRef.current !== null &&
@@ -122,34 +166,162 @@ export function usePlayerPanelTransition() {
         ) {
           navigateRef.current(PLAYER_PAGE_PATH);
         }
+        return true;
+      }
+
+      if (store.phase !== 'closing') return false;
+      store.finishClosing();
+      return true;
+    };
+
+    /**
+     * 提交终态并落相位。它只在当前 run 的进度真正跑完后调用；相位若已经换了方向，
+     * 留给下一轮 effect 从当前帧接管，不在这里抢跑。
+     */
+    const commitFinishedRun = (finishedRun: TransitionRun): void => {
+      const direction = finishedRun.direction;
+      const store = usePlayerPanelStore.getState();
+      if (
+        (direction === 'opening' && store.phase !== 'opening') ||
+        (direction === 'closing' && store.phase !== 'closing')
+      ) {
         return;
       }
-      store.finishClosing();
+
+      runningRef.current = null;
+      for (const animation of finishedRun.animations) {
+        settleWebAnimation(animation);
+      }
+      clearMotionHints(finishedRun.elements);
+
+      if (direction === 'opening') {
+        panel.style.opacity = '1';
+        if (coverRef.current) coverRef.current.style.transform = 'none';
+        setAppSettledBehindPlayer(app);
+      } else {
+        panel.style.opacity = '0';
+        if (coverRef.current) {
+          coverRef.current.style.transform = finishedRun.flown ?? 'none';
+        }
+        setAppBehindPanel(app);
+      }
+      settle(direction);
     };
 
     if (reduceMotion) {
-      // 系统要求减少动效：直接落终态。不走零时长 WAAPI —— 它是否触发 onfinish 不值一赌
-      panel.style.opacity = direction === 'in' ? '1' : '0';
-      settle();
+      const active = runningRef.current;
+      if (active) {
+        for (const animation of active.animations) animation.cancel();
+        runningRef.current = null;
+      }
+      clearMotionHints(elements);
+
+      if (phase === 'opening') {
+        panel.style.opacity = '1';
+        if (elements.cover) elements.cover.style.transform = 'none';
+        setAppSettledBehindPlayer(app);
+      } else {
+        panel.style.opacity = '0';
+        if (elements.cover) elements.cover.style.transform = 'none';
+        setAppBehindPanel(app);
+      }
+      settle(phase);
       return;
     }
 
-    const origin = measureCoverAnchor();
-    void Promise.allSettled([
-      animate(
-        panel,
-        { opacity: direction === 'in' ? 1 : 0 },
-        {
-          duration: FLIP_SECONDS,
-          ease: direction === 'in' ? 'easeOut' : 'easeIn',
-        },
-      ).finished,
-      flyCover(coverRef.current, origin, direction, FLIP_SECONDS),
-    ]).then(settle);
-  }, [phase, reduceMotion]);
+    const active = runningRef.current;
+    // StrictMode 会把同一 phase 的 effect 执行两遍；已有同向动画时第二次必须完全幂等。
+    if (active?.direction === phase) return;
+
+    /**
+     * 中途反向：直接倒放同一批动画。`finished` 是异步的，旧 run 的 watcher 即使随后
+     * settle，也会因为 `runningRef.current` 已换成新对象而静默退出。
+     */
+    if (active) {
+      const resumed: TransitionRun = {
+        ...active,
+        id: ++runIdRef.current,
+        direction: phase,
+      };
+      runningRef.current = resumed;
+      for (const animation of resumed.animations) animation.reverse();
+
+      void Promise.all(
+        resumed.animations.map((animation) => animation.finished),
+      )
+        .then(() => {
+          if (runningRef.current !== resumed) return;
+          commitFinishedRun(resumed);
+        })
+        .catch(() => {});
+      return;
+    }
+
+    // 全新退场时先让应用板重新进入渲染树，但保持 opacity=0；此时面板仍完全不透明。
+    if (phase === 'closing') revealAppForTransition(app);
+    setMotionHints(elements);
+
+    const duration = PLAYER_FLIP_MS;
+    const ease = phase === 'opening' ? ENTER_EASE : EXIT_EASE;
+    const animations: Animation[] = [
+      app.animate(
+        [
+          {
+            opacity: currentOpacity(app, phase === 'opening' ? 1 : 0),
+          },
+          { opacity: phase === 'opening' ? 0 : 1 },
+        ],
+        { duration, easing: ease, fill: 'both' },
+      ),
+      panel.animate(
+        [
+          {
+            opacity: currentOpacity(panel, phase === 'opening' ? 0 : 1),
+          },
+          { opacity: phase === 'opening' ? 1 : 0 },
+        ],
+        { duration, easing: ease, fill: 'both' },
+      ),
+    ];
+
+    let flown: string | null = null;
+    if (elements.cover) {
+      flown = flownTransform(elements.cover, measureCoverAnchor());
+      if (flown) {
+        animations.push(
+          elements.cover.animate(
+            [
+              {
+                transform: phase === 'opening' ? flown : IDENTITY_MATRIX,
+              },
+              {
+                transform: phase === 'opening' ? IDENTITY_MATRIX : flown,
+              },
+            ],
+            { duration, easing: ease, fill: 'both' },
+          ),
+        );
+      }
+    }
+
+    const run: TransitionRun = {
+      id: ++runIdRef.current,
+      direction: phase,
+      elements,
+      animations,
+      flown,
+    };
+    runningRef.current = run;
+
+    void Promise.all(animations.map((animation) => animation.finished))
+      .then(() => {
+        if (runningRef.current !== run) return;
+        commitFinishedRun(run);
+      })
+      .catch(() => {});
+  }, [appBoardRef, phase, reduceMotion]);
 
   // 安全网：面板开着但无歌可播（如自然播完最后一首）→ 自动退出去。
-  // 用户触发的空队列类操作已在处理器里统一「先退页面、再变更」（见 PlayerPageQueue）。
   useEffect(() => {
     if (phase === 'closed' || currentTrack) return;
     void close();

@@ -2,11 +2,7 @@
 // 每个函数 = 一次 invoke 封装；返回值即 Rust 侧产出的 Ui Model。
 
 import { invoke } from '@tauri-apps/api/core';
-import type {
-  Banner,
-  IntelligenceSong,
-  Song,
-} from '@/shared/types/uiModels';
+import type { Banner, IntelligenceSong, Song } from '@/shared/types/uiModels';
 
 export const banner = (): Promise<Banner[]> =>
   invoke<Banner[]>('ncm_banner', { bannerType: 0 });
